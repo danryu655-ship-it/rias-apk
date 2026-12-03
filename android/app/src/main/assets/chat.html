@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chat AI — Rias</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: sans-serif;
+    background: linear-gradient(180deg, #fff5f5 0%, #ffe4e6 55%, #fecdd3 100%);
+    color: #3f1d1d;
+    display: flex; flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  header {
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+    display: flex; align-items: center; gap: 12px;
+    background: #e11d2e; color: #fff;
+    flex-shrink: 0;
+  }
+  header a { color: #fff; text-decoration: none; font-size: 22px; font-weight: bold; }
+  header h1 { font-size: 18px; }
+  header .brain {
+    margin-left: auto; font-size: 12px; background: rgba(255,255,255,.2);
+    padding: 4px 10px; border-radius: 20px; white-space: nowrap;
+  }
+  details.settings {
+    background: #fff; margin: 12px 12px 0; border-radius: 14px;
+    padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.06);
+    flex-shrink: 0; font-size: 14px;
+  }
+  details.settings summary { font-weight: bold; cursor: pointer; }
+  details.settings label { display: block; margin-top: 10px; font-size: 13px; color: #7f4a4a; }
+  details.settings input, details.settings select {
+    width: 100%; margin-top: 4px; padding: 9px 10px; font-size: 14px;
+    border: 1px solid #f0b6bb; border-radius: 10px; background: #fff;
+  }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row button {
+    flex: 1; padding: 10px; font-size: 14px; font-weight: bold;
+    border: none; border-radius: 10px; cursor: pointer;
+  }
+  .btn-red { background: #e11d2e; color: #fff; }
+  .btn-ghost { background: #ffe4e6; color: #7f1d1d; }
+  .status { margin-top: 10px; font-size: 13px; min-height: 18px; }
+  .status.ok { color: #15803d; }
+  .status.err { color: #b91c1c; }
+  .hint { margin-top: 8px; font-size: 12px; color: #7f4a4a; line-height: 1.5; }
+  #messages {
+    flex: 1; overflow-y: auto; padding: 14px 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .msg {
+    max-width: 85%; padding: 10px 14px; border-radius: 16px;
+    font-size: 15px; line-height: 1.5; white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user { align-self: flex-end; background: #e11d2e; color: #fff; border-bottom-right-radius: 4px; }
+  .msg.ai { align-self: flex-start; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.06); border-bottom-left-radius: 4px; }
+  .msg.err { align-self: flex-start; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .msg.typing { color: #7f4a4a; font-style: italic; }
+  footer {
+    flex-shrink: 0; display: flex; gap: 8px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: #fff; border-top: 1px solid #f0b6bb;
+  }
+  footer input {
+    flex: 1; padding: 11px 12px; font-size: 15px;
+    border: 1px solid #f0b6bb; border-radius: 12px;
+  }
+  footer button {
+    padding: 11px 18px; font-size: 15px; font-weight: bold;
+    background: #e11d2e; color: #fff; border: none; border-radius: 12px;
+  }
+  footer button:disabled { opacity: .5; }
+  .clear { text-align: center; padding: 0 0 8px; }
+  .clear button { background: none; border: none; color: #b91c1c; font-size: 12px; text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html" aria-label="Kembali">&#8249;</a>
+  <h1>Chat AI</h1>
+  <span class="brain" id="brainLabel">pilih otak dulu</span>
+</header>
+
+<details class="settings" id="settingsBox">
+  <summary>Otak &amp; Key API</summary>
+  <label for="provider">Otak (penyedia AI)</label>
+  <select id="provider"></select>
+  <label for="model">Model</label>
+  <input id="model" type="text" autocomplete="off">
+  <label for="baseUrl">Alamat API (OpenAI-compatible)</label>
+  <input id="baseUrl" type="text" autocomplete="off">
+  <label for="apiKey">Key API (hanya tersimpan di HP ini)</label>
+  <input id="apiKey" type="password" placeholder="Tempel key di sini" autocomplete="off">
+  <div class="row">
+    <button class="btn-red" id="saveKey" type="button">Simpan Key</button>
+    <button class="btn-ghost" id="deleteKey" type="button">Hapus Key</button>
+    <button class="btn-ghost" id="testBtn" type="button">Tes Koneksi</button>
+  </div>
+  <div class="status" id="status"></div>
+  <p class="hint" id="keyHint"></p>
+</details>
+
+<div id="messages"></div>
+<div class="clear"><button id="clearChat" type="button">Hapus riwayat chat</button></div>
+
+<footer>
+  <input id="input" type="text" placeholder="Tulis pesan..." autocomplete="off">
+  <button id="send" type="button">Kirim</button>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  // Semua penyedia memakai format OpenAI-compatible (/chat/completions).
+  // TIDAK ADA key yang tertanam di aplikasi ini — key ditempel user
+  // sendiri dan hanya tersimpan di localStorage HP ini.
+  var PROVIDERS = {
+    "100milionseek": {
+      label: "100MilionSeek (gratis)",
+      baseUrl: "https://100milionseek.top/v1",
+      model: "deepseek-v4.1-flash-free",
+      hint: "Key dari 100milionseek.top — gratis 100 jt token/hari. Model bawaan DeepSeek V4.1 Flash (gratis)."
+    },
+    "openrouter": {
+      label: "OpenRouter (gratis)",
+      baseUrl: "https://openrouter.ai/api/v1",
+      model: "baidu/ernie-5.5-flash-preview:free",
+      hint: "Key dari openrouter.ai/keys — daftar gratis. Model bawaan ERNIE 5.5 Flash (gratis, $0). Model lain bisa diganti di kolom Model."
+    },
+    "gemini": {
+      label: "Gemini (gratis)",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
+      model: "gemini-2.0-flash",
+      hint: "Key dari Google AI Studio (aistudio.google.com) — gratis ada batas harian. Model bawaan Gemini 2.0 Flash."
+    },
+    "claude": {
+      label: "Claude via OpenRouter (berbayar)",
+      baseUrl: "https://openrouter.ai/api/v1",
+      model: "anthropic/claude-sonnet-4.5",
+      hint: "Pakai key OpenRouter. Claude TIDAK ada yang gratis — pemakaian model ini berbayar per token. Model bisa diganti di kolom Model."
+    },
+    "custom": {
+      label: "Kustom (OpenAI-compatible)",
+      baseUrl: "",
+      model: "",
+      hint: "Isi sendiri alamat API + modelnya, untuk penyedia lain yang formatnya sama (mis. IteraCompute, AMD TokenLab)."
+    }
+  };
+
+  var SETTINGS_KEY = "rias_chat_settings_v1";
+  var HISTORY_KEY = "rias_chat_history_v1";
+
+  var providerEl = document.getElementById("provider");
+  var modelEl = document.getElementById("model");
+  var baseUrlEl = document.getElementById("baseUrl");
+  var keyEl = document.getElementById("apiKey");
+  var statusEl = document.getElementById("status");
+  var hintEl = document.getElementById("keyHint");
+  var brainLabel = document.getElementById("brainLabel");
+  var messagesEl = document.getElementById("messages");
+  var inputEl = document.getElementById("input");
+  var sendBtn = document.getElementById("send");
+  var settingsBox = document.getElementById("settingsBox");
+
+  var settings = { provider: "100milionseek", model: "", baseUrl: "", keys: {} };
+  try {
+    var saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+    if (saved && saved.provider) settings = saved;
+  } catch (e) { /* abaikan, pakai bawaan */ }
+  if (!settings.keys) settings.keys = {};
+
+  var history = [];
+  try {
+    history = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    if (!Array.isArray(history)) history = [];
+  } catch (e) { history = []; }
+
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+  }
+  function saveHistory() {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-50))); } catch (e) {}
+  }
+  function setStatus(text, ok) {
+    statusEl.textContent = text;
+    statusEl.className = "status " + (ok ? "ok" : "err");
+  }
+  function currentProvider() { return PROVIDERS[settings.provider] || PROVIDERS.custom; }
+  function currentBaseUrl() {
+    return (settings.baseUrl || currentProvider().baseUrl || "").replace(/\/$/, "");
+  }
+  function currentModel() { return settings.model || currentProvider().model || ""; }
+  function currentKey() { return settings.keys[settings.provider] || ""; }
+
+  function fillProviderSelect() {
+    providerEl.innerHTML = "";
+    Object.keys(PROVIDERS).forEach(function (id) {
+      var opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = PROVIDERS[id].label;
+      providerEl.appendChild(opt);
+    });
+    providerEl.value = settings.provider;
+  }
+  function refreshForm() {
+    var p = currentProvider();
+    modelEl.value = currentModel();
+    baseUrlEl.value = currentBaseUrl();
+    keyEl.value = currentKey();
+    hintEl.textContent = p.hint;
+    brainLabel.textContent = p.label;
+    settingsBox.open = !currentKey();
+  }
+
+  function addMessage(role, text, kind) {
+    var div = document.createElement("div");
+    div.className = "msg " + (kind || role);
+    div.textContent = text;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return div;
+  }
+  function renderHistory() {
+    messagesEl.innerHTML = "";
+    if (history.length === 0) {
+      addMessage("ai", "Halo! Pilih otak di atas, tempel key-nya, lalu tulis pesan. Key hanya tersimpan di HP ini.", "ai");
+      return;
+    }
+    history.forEach(function (m) { addMessage(m.role === "user" ? "user" : "ai", m.content); });
+  }
+
+  function callApi(messages, maxTokens) {
+    var url = currentBaseUrl() + "/chat/completions";
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + currentKey()
+      },
+      body: JSON.stringify({
+        model: currentModel(),
+        messages: messages,
+        temperature: 0.7,
+        max_tokens: maxTokens || 1024
+      })
+    }).then(function (res) {
+      return res.text().then(function (raw) {
+        var data = null;
+        try { data = JSON.parse(raw); } catch (e) {}
+        if (!res.ok) {
+          var msg = (data && data.error && (data.error.message || data.error.code)) || raw || ("HTTP " + res.status);
+          throw new Error("HTTP " + res.status + ": " + msg);
+        }
+        var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        if (typeof content !== "string") throw new Error("Jawaban tidak dikenal dari server.");
+        return content;
+      });
+    });
+  }
+
+  var busy = false;
+  function send() {
+    var text = inputEl.value.trim();
+    if (!text || busy) return;
+    if (!currentKey()) {
+      setStatus("Belum ada key — buka 'Otak & Key API' di atas, pilih otak, tempel key, lalu Simpan Key.", false);
+      settingsBox.open = true;
+      return;
+    }
+    if (!currentModel()) {
+      setStatus("Model masih kosong — isi dulu kolom Model.", false);
+      settingsBox.open = true;
+      return;
+    }
+    busy = true;
+    sendBtn.disabled = true;
+    inputEl.value = "";
+    history.push({ role: "user", content: text });
+    addMessage("user", text);
+    saveHistory();
+    var typing = addMessage("ai", "Mengetik...", "typing");
+    var apiMessages = [{ role: "system", content: "Jawablah dalam Bahasa Indonesia." }]
+      .concat(history.slice(-20));
+    callApi(apiMessages).then(function (reply) {
+      typing.remove();
+      history.push({ role: "assistant", content: reply });
+      saveHistory();
+      addMessage("ai", reply);
+    }).catch(function (err) {
+      typing.remove();
+      var msg = "Gagal: " + err.message +
+        " — cek key, model, dan koneksi. Kalau tulisannya 'Failed to fetch', penyedia itu memblokir panggilan dari aplikasi, coba otak lain.";
+      addMessage("ai", msg, "err");
+    }).finally(function () {
+      busy = false;
+      sendBtn.disabled = false;
+      inputEl.focus();
+    });
+  }
+
+  providerEl.addEventListener("change", function () {
+    settings.provider = providerEl.value;
+    var p = currentProvider();
+    settings.model = p.model;
+    settings.baseUrl = p.baseUrl;
+    saveSettings();
+    refreshForm();
+  });
+  modelEl.addEventListener("change", function () { settings.model = modelEl.value.trim(); saveSettings(); refreshForm(); });
+  baseUrlEl.addEventListener("change", function () { settings.baseUrl = baseUrlEl.value.trim(); saveSettings(); refreshForm(); });
+
+  document.getElementById("saveKey").addEventListener("click", function () {
+    var k = keyEl.value.trim();
+    if (!k) { setStatus("Key masih kosong.", false); return; }
+    settings.keys[settings.provider] = k;
+    saveSettings();
+    keyEl.value = k;
+    setStatus("Key tersimpan di HP ini.", true);
+  });
+  document.getElementById("deleteKey").addEventListener("click", function () {
+    delete settings.keys[settings.provider];
+    saveSettings();
+    keyEl.value = "";
+    setStatus("Key untuk otak ini dihapus dari HP.", true);
+    settingsBox.open = true;
+  });
+  document.getElementById("testBtn").addEventListener("click", function () {
+    if (!currentKey()) { setStatus("Belum ada key — tempel dulu lalu Simpan Key.", false); return; }
+    if (!currentModel()) { setStatus("Model masih kosong.", false); return; }
+    setStatus("Mengetes koneksi...", true);
+    callApi([{ role: "user", content: "Balas dengan satu kata saja: OK" }], 10).then(function (reply) {
+      setStatus("Koneksi berhasil — jawaban: " + reply.trim().slice(0, 80), true);
+    }).catch(function (err) {
+      setStatus("Koneksi gagal: " + err.message, false);
+    });
+  });
+  document.getElementById("clearChat").addEventListener("click", function () {
+    history = [];
+    saveHistory();
+    renderHistory();
+  });
+  sendBtn.addEventListener("click", send);
+  inputEl.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") send();
+  });
+
+  fillProviderSelect();
+  refreshForm();
+  renderHistory();
+})();
+</script>
+</body>
+</html>
