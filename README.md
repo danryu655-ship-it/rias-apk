@@ -67,6 +67,18 @@ tidak kena blokir Cloudflare. Penyebab gagal v1.2: fetch JS dari
 halaman file:// diblokir CORS 100MilionSeek; key user TIDAK salah
 (key salah akan dibalas HTTP 401, bukan "Failed to fetch").
 
+## /gambar — gambar gratis ala Coucou (v1.5)
+
+Ketik `/gambar <deskripsi>` di chat (contoh: `/gambar kucing sakura
+di taman`) — gambar dibuat lewat Pollinations.ai Classic, **gratis
+terus tanpa key** (sama seperti `/gambar` di Coucou 0.6.1), dan tampil
+langsung di dalam chat. Gambar + deskripsinya tersimpan di riwayat HP.
+Batas Pollinations: 1 gambar per 45 detik (dijaga aplikasi — kalau
+terlalu cepat, aplikasi menyuruh tunggu). **Tidak butuh key otak** —
+`/gambar` jalan walau belum ada key yang ditempel. Video TIDAK ikut:
+tidak ada API video gratis yang bisa dipakai terus (sama seperti di
+Coucou — videonya cuma trial ber-key).
+
 ## Build
 
 Toolchain: Android SDK platform 35 + build-tools 35.0.0, JDK 17 Corretto,
@@ -97,3 +109,4 @@ Travel Nihongo Santai). JANGAN commit key.properties.
 - v1.2 (versionCode 7): APK 176.475 byte, SHA256 1b516d6ec4f3226cc3f45f177697883fcafda63ea34812d9086ad0bf2a46c26c — dibangun 3 Des 2026 ~11:15 WIB; **Chat AI menyatu ke dalam Rias, bukan terpisah**: layar utama ISINYA chat (header Rias + chip "Otak: ...", panel Koneksi AI di layar yang sama, tautan kecil ke web Muse), `chat.html` dihapus (terverifikasi tidak ada di APK), riwayat + pengaturan lama tetap terbawa (key localStorage yang sama); Release GitHub v1.2 baru
 - v1.3 (versionCode 8): APK 179.311 byte, SHA256 495995ce4682854d51ed56636c9f2ee081985ecd1a8a63572eda3b32ef8f087b — dibangun 3 Des 2026 ~11:19 WIB; **perbaiki "Koneksi gagal: Failed to fetch" (100MilionSeek, dilaporkan user 11:18 WIB)**: panggilan API pindah dari fetch JS ke jembatan native `RiasBridge` (MainActivity: HttpURLConnection POST + User-Agent browser Chrome Mobile, hanya URL https) — tidak kena CORS dan tidak kena blokir Cloudflare; JS memanggil `RiasBridge.post()` dan menerima hasil lewat `window.__riasBridgeResult`, fallback ke fetch kalau jembatan tidak ada; terverifikasi di APK: kelas RiasBridge + UA browser ada di DEX, `RiasBridge` ada di index.html, 0 pola key; Release GitHub v1.3 baru
 - v1.4 (versionCode 9): APK 179.411 byte, SHA256 f8015f28bdcded7bdf4dde79fd1669daac6691d9df179e67ce36be1d2bc5d1c2 — dibangun 3 Des 2026 ~11:35 WIB; **tambah otak OpenCode Zen** (`https://opencode.ai/zen/v1`, model bawaan `deepseek-v4-flash-free` gratis) atas permintaan user (key dari opencode.ai); model GPT & Claude di Zen pakai endpoint lain dan tidak bisa di aplikasi ini; build sempat GAGAL 3x karena kunci journal Gradle dipegang daemon Gradle 9.5.0 idle dari build Flutter lain — `gradle --stop` versi 8.7 tidak menghentikannya (registry daemon beda versi); diperbaiki setelah daemon 9.5.0 yang idle (CPU beku) dihentikan, lalu build sukses; Release GitHub v1.4 baru
+- v1.5 (versionCode 10): APK 180.271 byte, SHA256 cd8b361b34171dcc601d3c59353b1a0d3be61682135dac8c0a31c92000ef4629 — dibangun 3 Des 2026 ~11:42 WIB; **tambah `/gambar` gratis ala Coucou ("Chouchou")**: ketik `/gambar <deskripsi>` → gambar dari Pollinations.ai Classic (gratis terus, tanpa key, 1 gambar/45 detik dijaga aplikasi), tampil inline di chat + tersimpan di riwayat; TIDAK butuh key otak; video tidak ikut (tidak ada API video gratis, sama seperti di Coucou); Release GitHub v1.5 baru

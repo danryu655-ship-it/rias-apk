@@ -255,13 +255,51 @@
     messagesEl.scrollTop = messagesEl.scrollHeight;
     return div;
   }
+  // Gambar gratis (Pollinations Classic, tanpa key — sama seperti Coucou):
+  // 1 gambar per 45 detik. URL-nya deterministik per seed, jadi gambar
+  // yang tersimpan di riwayat akan tampil sama saat dibuka lagi.
+  var POLLINATIONS_RATE_MS = 45000;
+  var lastImageAt = 0;
+  function addImageMessage(prompt, url) {
+    var div = document.createElement("div");
+    div.className = "msg ai";
+    var cap = document.createElement("div");
+    cap.textContent = "🖼️ " + prompt;
+    cap.style.marginBottom = "8px";
+    var img = document.createElement("img");
+    img.src = url;
+    img.alt = prompt;
+    img.style.width = "100%";
+    img.style.borderRadius = "12px";
+    img.style.display = "block";
+    img.onerror = function () {
+      img.remove();
+      var err = document.createElement("div");
+      err.textContent = "Gagal memuat gambar — coba lagi sebentar lagi (batas 1 gambar per 45 detik).";
+      div.appendChild(err);
+    };
+    var foot = document.createElement("div");
+    foot.textContent = "Pollinations (gratis, tanpa key)";
+    foot.style.fontSize = "11px";
+    foot.style.color = "#7f4a4a";
+    foot.style.marginTop = "6px";
+    div.appendChild(cap);
+    div.appendChild(img);
+    div.appendChild(foot);
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return div;
+  }
   function renderHistory() {
     messagesEl.innerHTML = "";
     if (history.length === 0) {
-      addMessage("ai", "Halo, aku Rias! Pilih otak di atas, tempel key-nya, lalu tulis pesan. Key hanya tersimpan di HP ini.", "ai");
+      addMessage("ai", "Halo, aku Rias! Pilih otak di atas, tempel key-nya, lalu tulis pesan. Key hanya tersimpan di HP ini. Ketik /gambar kucing sakura untuk buat gambar gratis (tanpa key).", "ai");
       return;
     }
-    history.forEach(function (m) { addMessage(m.role === "user" ? "user" : "ai", m.content); });
+    history.forEach(function (m) {
+      if (m.image) { addImageMessage(m.content.replace(/^🖼️ /, ""), m.image); }
+      else { addMessage(m.role === "user" ? "user" : "ai", m.content); }
+    });
   }
 
   // Panggilan API lewat jembatan native RiasBridge (MainActivity):
@@ -330,6 +368,42 @@
   function send() {
     var text = inputEl.value.trim();
     if (!text || busy) return;
+    // /gambar <deskripsi> — gambar gratis, TIDAK butuh key otak.
+    if (/^\/gambar(\s|$)/i.test(text)) {
+      var prompt = text.replace(/^\/gambar\s*/i, "").trim();
+      inputEl.value = "";
+      if (!prompt) {
+        addMessage("ai", "Tulis deskripsinya setelah /gambar, contoh: /gambar kucing sakura di taman", "err");
+        return;
+      }
+      var now = Date.now();
+      var waitMs = POLLINATIONS_RATE_MS - (now - lastImageAt);
+      if (waitMs > 0) {
+        addMessage("ai", "Tunggu " + Math.ceil(waitMs / 1000) + " detik lagi — batas Pollinations 1 gambar per 45 detik.", "err");
+        return;
+      }
+      lastImageAt = now;
+      history.push({ role: "user", content: text });
+      addMessage("user", text);
+      saveHistory();
+      var url = "https://image.pollinations.ai/prompt/"
+        + encodeURIComponent(prompt)
+        + "?width=768&height=768&nologo=true&seed=" + now;
+      var typing = addMessage("ai", "Menggambar...", "typing");
+      var img = new Image();
+      img.onload = function () {
+        typing.remove();
+        history.push({ role: "assistant", content: "🖼️ " + prompt, image: url });
+        saveHistory();
+        addImageMessage(prompt, url);
+      };
+      img.onerror = function () {
+        typing.remove();
+        addMessage("ai", "Gagal membuat gambar — coba lagi sebentar lagi.", "err");
+      };
+      img.src = url;
+      return;
+    }
     if (!currentKey()) {
       setStatus("Belum ada key — buka 'Koneksi AI' di atas, pilih otak, tempel key, lalu Simpan Key.", false);
       settingsBox.open = true;
