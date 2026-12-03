@@ -59,6 +59,17 @@
   .hint { margin-top: 8px; font-size: 12px; color: #7f4a4a; line-height: 1.5; }
   .webline { margin: 10px 12px 0; font-size: 12px; text-align: center; flex-shrink: 0; }
   .webline a { color: #b91c28; }
+  .toolsbar {
+    display: flex; gap: 8px; align-items: center; padding: 10px 12px 0;
+    flex-shrink: 0; overflow-x: auto;
+  }
+  .toolchip {
+    flex-shrink: 0; padding: 8px 12px; font-size: 13px; font-weight: bold;
+    border: 1px solid #f0b6bb; border-radius: 999px; background: #fff;
+    color: #b91c1c; cursor: pointer;
+  }
+  .toolchip:active { background: #ffe4e6; }
+  .toolhint { font-size: 11px; color: #7f4a4a; white-space: nowrap; }
   #messages {
     flex: 1; overflow-y: auto; padding: 14px 12px;
     display: flex; flex-direction: column; gap: 10px;
@@ -99,6 +110,11 @@
   </div>
   <button class="brain" id="brainChip" type="button">pilih otak dulu</button>
 </header>
+<div class="toolsbar">
+  <button class="toolchip" id="chipImage" type="button">🖼️ Buat Gambar</button>
+  <button class="toolchip" id="chipVideo" type="button">🎬 Buat Video</button>
+  <span class="toolhint">atau ketik: buatkan saya gambar ...</span>
+</div>
 
 <details class="settings" id="settingsBox">
   <summary>Koneksi AI (otak &amp; key)</summary>
@@ -394,7 +410,7 @@
   function renderHistory() {
     messagesEl.innerHTML = "";
     if (history.length === 0) {
-      addMessage("ai", "Halo, aku Rias! Pilih otak di atas, tempel key-nya, lalu tulis pesan. Key hanya tersimpan di HP ini. Ketik /gambar kucing sakura untuk buat gambar gratis (tanpa key), atau /video kucing sakura untuk buat video — butuh key Agnes gratis, lihat Tools Generate di atas.", "ai");
+      addMessage("ai", "Halo, aku Rias! Pilih otak di atas, tempel key-nya, lalu tulis pesan. Key hanya tersimpan di HP ini. Buat gambar gratis: ketuk tombol Buat Gambar di atas, atau tulis biasa 'buatkan saya gambar Luffy'. Buat video: tombol Buat Video — butuh key Agnes gratis, lihat Tools Generate di atas.", "ai");
       return;
     }
     history.forEach(function (m) {
@@ -494,14 +510,53 @@
     });
   }
 
+  // Deteksi perintah gambar/video dari bahasa sehari-hari, supaya
+  // "Buatkan saya gambar Luffy" tidak jatuh ke otak (otak model teks
+  // tidak punya tool gambar — dia akan menolak). /gambar dan /video
+  // tetap jalan seperti biasa.
+  function cleanMediaPrompt(p) {
+    if (!p) return "";
+    p = p.trim();
+    // Bukan permintaan: "gambar itu bagus", "video tadi", dll.
+    if (/^(itu|ini|tersebut|tadi|kemarin|di atas|di bawah|yang (tadi|kemarin|itu|ini))\b/i.test(p)) return "";
+    // Bukan permintaan: "Bisakah kamu buatkan gambar?" (tanpa subjek)
+    if (!/[A-Za-z0-9]/.test(p)) return "";
+    return p;
+  }
+  function detectMedia(text) {
+    var t = text.trim();
+    if (/^\/gambar(\s|$)/i.test(t)) return { type: "image", prompt: t.replace(/^\/gambar\s*/i, "").trim() };
+    if (/^\/video(\s|$)/i.test(t)) return { type: "video", prompt: t.replace(/^\/video\s*/i, "").trim() };
+    // [tolong] buatkan/buat/buatin/bikin [saya/sebuah] gambar|video ...
+    var m = t.match(/^(?:tolong\s+)?(?:buatkan|buat|buatin|bikin|buatkanlah)\s+(?:saya\s+|sebuah\s+|satu\s+)?(gambar|foto|ilustrasi|poster|lukisan|stiker|logo|desain|video)\s*(?:dari|tentang|berupa)?\s*([\s\S]+)$/i);
+    if (m) {
+      var p = cleanMediaPrompt(m[2]);
+      if (p) return { type: m[1].toLowerCase() === "video" ? "video" : "image", prompt: p };
+    }
+    // Di tengah kalimat: "bisakah kamu buatkan gambar kucing"
+    m = t.match(/\b(?:buatkan|buat|buatin|bikin)\b[\s\S]*?\b(gambar|foto|ilustrasi|video)\b\s*(?:dari|tentang|berupa)?\s*([\s\S]+)$/i);
+    if (m) {
+      var p2 = cleanMediaPrompt(m[2]);
+      if (p2) return { type: m[1].toLowerCase() === "video" ? "video" : "image", prompt: p2 };
+    }
+    // Pendek: "gambar kucing", "video kucing berlari"
+    m = t.match(/^(?:tolong\s+)?(gambarkan|gambar|video)\s+([\s\S]+)$/i);
+    if (m) {
+      var p3 = cleanMediaPrompt(m[2]);
+      if (p3) return { type: m[1].toLowerCase() === "video" ? "video" : "image", prompt: p3 };
+    }
+    return null;
+  }
+
   var busy = false;
   function send() {
     var text = inputEl.value.trim();
     if (!text || busy) return;
+    var media = detectMedia(text);
     // /video <deskripsi> — video gratis via Agnes AI (butuh key gratis,
     // lihat panel Tools Generate). Async: buat tugas, lalu poll.
-    if (/^\/video(\s|$)/i.test(text)) {
-      var vprompt = text.replace(/^\/video\s*/i, "").trim();
+    if (media && media.type === "video") {
+      var vprompt = media.prompt;
       inputEl.value = "";
       if (!vprompt) {
         addMessage("ai", "Tulis deskripsinya setelah /video, contoh: /video kucing sakura berlari di taman", "err");
@@ -551,8 +606,8 @@
       return;
     }
     // /gambar <deskripsi> — gambar gratis, TIDAK butuh key otak.
-    if (/^\/gambar(\s|$)/i.test(text)) {
-      var prompt = text.replace(/^\/gambar\s*/i, "").trim();
+    if (media && media.type === "image") {
+      var prompt = media.prompt;
       inputEl.value = "";
       if (!prompt) {
         addMessage("ai", "Tulis deskripsinya setelah /gambar, contoh: /gambar kucing sakura di taman", "err");
@@ -694,6 +749,14 @@
     setVideoStatus("Key video dihapus dari HP.", true);
   });
   sendBtn.addEventListener("click", send);
+  document.getElementById("chipImage").addEventListener("click", function () {
+    inputEl.value = "/gambar ";
+    inputEl.focus();
+  });
+  document.getElementById("chipVideo").addEventListener("click", function () {
+    inputEl.value = "/video ";
+    inputEl.focus();
+  });
   inputEl.addEventListener("keydown", function (e) {
     if (e.key === "Enter") send();
   });

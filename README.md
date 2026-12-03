@@ -67,7 +67,21 @@ tidak kena blokir Cloudflare. Penyebab gagal v1.2: fetch JS dari
 halaman file:// diblokir CORS 100MilionSeek; key user TIDAK salah
 (key salah akan dibalas HTTP 401, bukan "Failed to fetch").
 
-## /gambar — gambar gratis ala Coucou (v1.5)
+## Header tools + bahasa sehari-hari (v1.7)
+
+Di atas chat ada **header tools**: tombol 🖼️ Buat Gambar dan 🎬 Buat
+Video — ketuk untuk mengisi `/gambar ` / `/video ` ke kolom tulis.
+Tidak perlu hafal perintah lagi.
+
+**Bahasa sehari-hari juga dikenali** (fungsi `detectMedia`): tulis
+saja "Buatkan saya gambar Luffy one piece", "Buat gambar kucing",
+atau "tolong buatkan video kucing menari" — aplikasi langsung membuat
+gambar/video, TANPA dilempar ke otak. Sebelum v1.7, kalimat seperti
+itu jatuh ke otak model teks, dan otaknya menolak ("saya tidak punya
+tool gambar") — itu yang terjadi di screenshot user 3 Des ~11:50 WIB.
+Kalimat yang bukan permintaan ("Gambar itu bagus", "Bisakah kamu
+buatkan gambar?") tetap masuk chat biasa. Logika deteksi dites dengan
+15 kasus di Node sebelum build (semua lulus).
 
 Ketik `/gambar <deskripsi>` di chat (contoh: `/gambar kucing sakura
 di taman`) — gambar dibuat lewat Pollinations.ai Classic, **gratis
@@ -138,3 +152,4 @@ Travel Nihongo Santai). JANGAN commit key.properties.
 - v1.4 (versionCode 9): APK 179.411 byte, SHA256 f8015f28bdcded7bdf4dde79fd1669daac6691d9df179e67ce36be1d2bc5d1c2 — dibangun 3 Des 2026 ~11:35 WIB; **tambah otak OpenCode Zen** (`https://opencode.ai/zen/v1`, model bawaan `deepseek-v4-flash-free` gratis) atas permintaan user (key dari opencode.ai); model GPT & Claude di Zen pakai endpoint lain dan tidak bisa di aplikasi ini; build sempat GAGAL 3x karena kunci journal Gradle dipegang daemon Gradle 9.5.0 idle dari build Flutter lain — `gradle --stop` versi 8.7 tidak menghentikannya (registry daemon beda versi); diperbaiki setelah daemon 9.5.0 yang idle (CPU beku) dihentikan, lalu build sukses; Release GitHub v1.4 baru
 - v1.5 (versionCode 10): APK 180.271 byte, SHA256 cd8b361b34171dcc601d3c59353b1a0d3be61682135dac8c0a31c92000ef4629 — dibangun 3 Des 2026 ~11:42 WIB; **tambah `/gambar` gratis ala Coucou ("Chouchou")**: ketik `/gambar <deskripsi>` → gambar dari Pollinations.ai Classic (gratis terus, tanpa key, 1 gambar/45 detik dijaga aplikasi), tampil inline di chat + tersimpan di riwayat; TIDAK butuh key otak; video tidak ikut (tidak ada API video gratis, sama seperti di Coucou); Release GitHub v1.5 baru
 - v1.6 (versionCode 11): APK 182.439 byte, SHA256 2fb2820033f77d2cd48a8c09c19fd7e1b0713c07f4a2e45685991f4cfd6f8072 — dibangun 3 Des 2026 ~11:48 WIB; **tambah Tools Generate + `/video` gratis via Agnes AI**: panel baru "Tools Generate (gambar & video)" di aplikasi; `/video <deskripsi>` → Agnes `agnes-video-2.5-flash` ($0, promo terbatas, ~1 video/menit, 720p, async buat tugas + poll tiap 15 detik maks 10 menit), video tampil di chat + tersimpan di riwayat; butuh key Agnes gratis (platform.agnes-ai.com, tanpa kartu, tempel di panel Tools); jembatan native `RiasBridge` ditambah method GET (dipakai poll video) + helper JS `bridgeCall`; riset video 3 Des: Pollinations Classic resmi hanya gambar+teks (video cuma di enter ber-key), Agnes satu-satunya jalur video gratis tanpa kartu yang terverifikasi (base apihub.agnes-ai.com/v1, POST /v1/videos, GET /agnesapi?video_id=...); /video BELUM dites live (butuh key Agnes asli user); Release GitHub v1.6 baru
+- v1.7 (versionCode 12): APK 183.303 byte, SHA256 fea3006c3c2e778d16c29d85445657a2bf9e7785e355919b3a066525d0f80a93 — dibangun 3 Des 2026 ~11:52 WIB; **header tools + bahasa sehari-hari**: header di atas chat dengan tombol 🖼️ Buat Gambar / 🎬 Buat Video (ketuk → isi /gambar / /video ke kolom tulis); deteksi bahasa sehari-hari `detectMedia` — "Buatkan saya gambar Luffy one piece" langsung membuat gambar tanpa dilempar ke otak (sebelumnya otak DeepSeek menolak karena tidak punya tool gambar, screenshot user 11:50 WIB); kalimat bukan permintaan ("Gambar itu bagus", "Bisakah kamu buatkan gambar?") tetap masuk chat biasa; deteksi dites 15 kasus di Node, semua lulus; Release GitHub v1.7 baru
