@@ -2,40 +2,49 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rias</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
   body {
     font-family: sans-serif;
+    /* 100dvh = tinggi layar yang benar-benar terlihat di HP Android
+       (100vh lama bisa ketutupan status bar / tombol navigasi bawah). */
     min-height: 100vh;
+    min-height: 100dvh;
     background: linear-gradient(180deg, #fff5f5 0%, #ffe4e6 55%, #fecdd3 100%);
     color: #3f1d1d;
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
-    padding: 32px 24px;
+    /* safe-area: konten tidak ketutup status bar & tombol navigasi HP */
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 24px calc(28px + env(safe-area-inset-bottom, 0px));
     text-align: center;
+    overflow: hidden;
   }
-  .petals { font-size: 28px; letter-spacing: 8px; margin-bottom: 8px; }
+  .petals { font-size: clamp(20px, 5vw, 28px); letter-spacing: 8px; margin-bottom: 8px; }
   .avatar {
-    width: 120px; height: 120px; border-radius: 50%;
+    /* skala ikut lebar layar HP supaya pas di layar sempit & tinggi */
+    width: clamp(96px, 30vw, 128px); height: clamp(96px, 30vw, 128px);
+    border-radius: 50%;
     background: #e11d2e; color: #fff;
-    font-size: 64px; font-weight: bold;
+    font-size: clamp(48px, 15vw, 64px); font-weight: bold;
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 8px 24px rgba(225, 29, 46, .35);
     margin: 12px auto 20px;
+    flex-shrink: 0;
   }
   .avatar span { transform: translateY(-4px); }
   .bubble {
     background: #fff; border-radius: 20px;
-    padding: 16px 20px; font-size: 20px;
+    padding: 16px 20px; font-size: clamp(17px, 4.5vw, 20px);
     box-shadow: 0 4px 16px rgba(0,0,0,.08);
-    margin-bottom: 28px; max-width: 320px;
+    margin-bottom: 28px; max-width: 320px; width: 100%;
   }
   .btn {
     display: block; width: 100%; max-width: 320px;
     background: #e11d2e; color: #fff;
-    font-size: 20px; font-weight: bold;
+    font-size: clamp(17px, 4.5vw, 20px); font-weight: bold;
     padding: 16px; border-radius: 16px;
     text-decoration: none;
     box-shadow: 0 6px 20px rgba(225, 29, 46, .35);
