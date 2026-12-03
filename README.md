@@ -1,9 +1,10 @@
 # Rias — Pembuka Chat (APK)
 
-Aplikasi Android **Pembuka Rias**: layar awal bermerek Rias (avatar R,
-"Halo, aku Rias...", tombol **Buka Chat Rias**) yang membuka chat Rias di
-web Muse (https://muse.ai) di dalam WebView aplikasi, plus halaman
-**Chat AI** untuk ngobrol langsung dengan otak pilihan (lihat bawah).
+Aplikasi Android **Rias**: satu layar chat yang menyatu dengan koneksi
+AI — buka aplikasi langsung ngobrol dengan Rias, otaknya bisa diganti
+(100MilionSeek, OpenRouter, Gemini, Claude, Kustom) lewat panel
+"Koneksi AI" di layar yang sama. Rias yang asli tetap di web Muse
+(https://muse.ai), ada tautan kecil ke sana di layar chat.
 
 ## Yang aplikasi ini TIDAK lakukan
 
@@ -26,21 +27,24 @@ android/                        # proyek Android (WebView wrapper)
   app/build.gradle
   app/src/main/AndroidManifest.xml
   app/src/main/java/com/danryu/rias/MainActivity.java
-  app/src/main/assets/index.html   # layar awal (sumber kebenaran)
-  app/src/main/assets/chat.html    # halaman Chat AI (otak + key)
+  app/src/main/assets/index.html   # layar chat Rias + koneksi AI (sumber kebenaran)
   app/src/main/res/mipmap-*/       # ikon launcher (R merah + sakura)
 icon-src/                       # ikon sumber hasil generate
 ```
 
-## Chat AI (v1.1)
+## Chat AI — menyatu di dalam Rias (v1.2)
 
-Halaman `assets/chat.html`: pilih otak, tempel key, ngobrol. Semua
-penyedia memakai format OpenAI-compatible (`/chat/completions`).
+Sejak v1.2 tidak ada lagi halaman Chat AI terpisah: layar utama
+(`assets/index.html`) ISINYA chat — header Rias + chip "Otak: ...",
+panel "Koneksi AI" (pilih otak, model, alamat API, key), kolom pesan,
+tombol Kirim. Halaman `chat.html` v1.1 sudah dihapus. Semua penyedia
+memakai format OpenAI-compatible (`/chat/completions`).
 **TIDAK ADA key yang tertanam di APK** — key ditempel user sendiri di
 aplikasi dan hanya tersimpan di localStorage HP itu. Riwayat chat juga
 hanya di HP. Tombol "Tes Koneksi" mengirim pesan "OK" dan menampilkan
 hasil / pesan error persisnya. Model & alamat API bisa diganti; ada
 pilihan Kustom untuk penyedia lain (mis. IteraCompute, AMD TokenLab).
+Chip otak di header bisa diketuk untuk membuka panel koneksi.
 
 | Otak | Alamat API | Model bawaan | Biaya |
 |---|---|---|---|
@@ -83,3 +87,4 @@ Travel Nihongo Santai). JANGAN commit key.properties.
 - v1.0 build 4 (versionCode 4): APK 173.223 byte, SHA256 2b1773817ed169b2b77f445270ed11fbdfe45db49dc94920aea1d26e97dd076e — dibangun 3 Des 2026 ~09:12 WIB; konten tidak mentok ke jam (status bar) & tombol kembali: jarak diambil langsung dari Android via WindowInsets systemBars di MainActivity (terverifikasi ada string `systemBars` di classes.dex) + padding dasar CSS dibesarkan (32px atas / 56px bawah) sebagai pengaman; file Release v1.0 di GitHub diganti dengan build ini (tautan download sama)
 - v1.0 build 5 (versionCode 5): APK 173.235 byte, SHA256 c9abc668a082151645c9f2e2141fe30633ca6c46c15cec2822351b5bb60a1150 — dibangun 3 Des 2026 ~09:13 WIB; JANGAN full layar: opt-out edge-to-edge Android 15 via `android:windowOptOutEdgeToEdgeEnforcement=true` di tema (terverifikasi di merged resources hasil build; pola sama seperti Travel v1.0.1) — aplikasi berhenti di antara status bar dan nav bar seperti aplikasi biasa; file Release v1.0 di GitHub diganti dengan build ini (tautan download sama)
 - v1.1 (versionCode 6): APK 177.985 byte, SHA256 e4e18ed726876f86e49cd8ba7b86067dc514817e0377d1ad25015da6d7a4b288 — dibangun 3 Des 2026 ~11:04 WIB; **tambah Chat AI** (`assets/chat.html`, tombol Chat AI di layar awal): 5 pilihan otak OpenAI-compatible (100MilionSeek, OpenRouter, Gemini, Claude via OpenRouter, Kustom), key ditempel user + hanya di localStorage HP, tombol Tes Koneksi, sintaks JS dicek `node --check` OK, di dalam APK terverifikasi ada 3 alamat API + 0 pola key tertanam; Release GitHub v1.1 baru (bukan ganti v1.0)
+- v1.2 (versionCode 7): APK 176.475 byte, SHA256 1b516d6ec4f3226cc3f45f177697883fcafda63ea34812d9086ad0bf2a46c26c — dibangun 3 Des 2026 ~11:15 WIB; **Chat AI menyatu ke dalam Rias, bukan terpisah**: layar utama ISINYA chat (header Rias + chip "Otak: ...", panel Koneksi AI di layar yang sama, tautan kecil ke web Muse), `chat.html` dihapus (terverifikasi tidak ada di APK), riwayat + pengaturan lama tetap terbawa (key localStorage yang sama); Release GitHub v1.2 baru

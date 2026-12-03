@@ -9,13 +9,15 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 /**
- * Rias — Pembuka Chat. Layar awal lokal (assets/index.html) dengan tombol
- * "Buka Chat Rias" yang membuka chat Rias di web Muse (https://muse.ai)
- * di dalam WebView ini.
+ * Rias — satu layar chat yang menyatu dengan koneksi AI. Layar awal
+ * (assets/index.html) adalah chat Rias: pilih otak (100MilionSeek,
+ * OpenRouter, Gemini, Claude, Kustom), tempel key sendiri, langsung
+ * ngobrol. Rias yang asli tetap di web Muse (https://muse.ai) — ada
+ * tautan kecil ke sana di layar chat.
  *
- * Batasan jujur: aplikasi ini BUKAN Rias. Rias tidak punya API publik,
- * jadi chat berjalan di web Muse; aplikasi ini hanya membukakan jalannya.
- * Login (kalau diminta web Muse) dilakukan user sendiri di WebView.
+ * Batasan jujur: otak yang menjawab adalah model yang dipilih, bukan
+ * Rias. Key hanya tersimpan di localStorage HP user, tidak ada key
+ * yang tertanam di aplikasi ini.
  */
 public class MainActivity extends Activity {
 
