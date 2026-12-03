@@ -257,31 +257,64 @@
     history.forEach(function (m) { addMessage(m.role === "user" ? "user" : "ai", m.content); });
   }
 
+  // Panggilan API lewat jembatan native RiasBridge (MainActivity):
+  // fetch JS dari halaman file:// diblokir CORS oleh 100MilionSeek
+  // ("Failed to fetch" di v1.2). Kalau jembatan tidak ada (halaman
+  // dibuka di browser biasa), jatuh kembali ke fetch.
+  var pending = {};
+  window.__riasBridgeResult = function (id, status, raw) {
+    var fn = pending[id];
+    delete pending[id];
+    if (fn) fn(status, raw);
+  };
+  function parseReply(status, raw) {
+    var data = null;
+    try { data = JSON.parse(raw); } catch (e) {}
+    if (status < 200 || status >= 300) {
+      var msg = (data && data.error && (data.error.message || data.error.code)) || raw || ("HTTP " + status);
+      throw new Error(status === 0 ? ("Gagal jaringan: " + msg) : ("HTTP " + status + ": " + msg));
+    }
+    var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (typeof content !== "string") throw new Error("Jawaban tidak dikenal dari server.");
+    return content;
+  }
+
   function callApi(messages, maxTokens) {
     var url = currentBaseUrl() + "/chat/completions";
+    var body = JSON.stringify({
+      model: currentModel(),
+      messages: messages,
+      temperature: 0.7,
+      max_tokens: maxTokens || 1024
+    });
+    if (window.RiasBridge && window.RiasBridge.post) {
+      return new Promise(function (resolve, reject) {
+        var id = "cb" + Date.now() + Math.floor(Math.random() * 100000);
+        var timer = setTimeout(function () {
+          delete pending[id];
+          reject(new Error("Timeout 65 detik — server tidak menjawab."));
+        }, 65000);
+        pending[id] = function (status, raw) {
+          clearTimeout(timer);
+          try { resolve(parseReply(status, raw)); }
+          catch (err) { reject(err); }
+        };
+        window.RiasBridge.post(id, url, JSON.stringify({
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + currentKey()
+        }), body);
+      });
+    }
     return fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer " + currentKey()
       },
-      body: JSON.stringify({
-        model: currentModel(),
-        messages: messages,
-        temperature: 0.7,
-        max_tokens: maxTokens || 1024
-      })
+      body: body
     }).then(function (res) {
       return res.text().then(function (raw) {
-        var data = null;
-        try { data = JSON.parse(raw); } catch (e) {}
-        if (!res.ok) {
-          var msg = (data && data.error && (data.error.message || data.error.code)) || raw || ("HTTP " + res.status);
-          throw new Error("HTTP " + res.status + ": " + msg);
-        }
-        var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-        if (typeof content !== "string") throw new Error("Jawaban tidak dikenal dari server.");
-        return content;
+        return parseReply(res.status, raw);
       });
     });
   }
@@ -317,7 +350,7 @@
     }).catch(function (err) {
       typing.remove();
       var msg = "Gagal: " + err.message +
-        " — cek key, model, dan koneksi. Kalau tulisannya 'Failed to fetch', penyedia itu memblokir panggilan dari aplikasi, coba otak lain.";
+        " — cek key, model, dan koneksi. Kalau tulisannya HTTP 401, key salah atau kedaluwarsa.";
       addMessage("ai", msg, "err");
     }).finally(function () {
       busy = false;

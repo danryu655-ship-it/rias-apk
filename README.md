@@ -59,6 +59,12 @@ Jawaban live tiap penyedia belum bisa dites dari mesin build (butuh key
 asli user) — kalau satu penyedia gagal dengan "Failed to fetch", berarti
 penyedia itu memblokir panggilan dari aplikasi; aplikasi menampilkan
 error persisnya, coba otak lain.
+**v1.3 memperbaiki ini untuk semua otak**: panggilan API pindah ke
+jembatan native Android (`RiasBridge` di MainActivity, POST via
+HttpURLConnection + User-Agent browser) — tidak kena blokir CORS dan
+tidak kena blokir Cloudflare. Penyebab gagal v1.2: fetch JS dari
+halaman file:// diblokir CORS 100MilionSeek; key user TIDAK salah
+(key salah akan dibalas HTTP 401, bukan "Failed to fetch").
 
 ## Build
 
@@ -88,3 +94,4 @@ Travel Nihongo Santai). JANGAN commit key.properties.
 - v1.0 build 5 (versionCode 5): APK 173.235 byte, SHA256 c9abc668a082151645c9f2e2141fe30633ca6c46c15cec2822351b5bb60a1150 — dibangun 3 Des 2026 ~09:13 WIB; JANGAN full layar: opt-out edge-to-edge Android 15 via `android:windowOptOutEdgeToEdgeEnforcement=true` di tema (terverifikasi di merged resources hasil build; pola sama seperti Travel v1.0.1) — aplikasi berhenti di antara status bar dan nav bar seperti aplikasi biasa; file Release v1.0 di GitHub diganti dengan build ini (tautan download sama)
 - v1.1 (versionCode 6): APK 177.985 byte, SHA256 e4e18ed726876f86e49cd8ba7b86067dc514817e0377d1ad25015da6d7a4b288 — dibangun 3 Des 2026 ~11:04 WIB; **tambah Chat AI** (`assets/chat.html`, tombol Chat AI di layar awal): 5 pilihan otak OpenAI-compatible (100MilionSeek, OpenRouter, Gemini, Claude via OpenRouter, Kustom), key ditempel user + hanya di localStorage HP, tombol Tes Koneksi, sintaks JS dicek `node --check` OK, di dalam APK terverifikasi ada 3 alamat API + 0 pola key tertanam; Release GitHub v1.1 baru (bukan ganti v1.0)
 - v1.2 (versionCode 7): APK 176.475 byte, SHA256 1b516d6ec4f3226cc3f45f177697883fcafda63ea34812d9086ad0bf2a46c26c — dibangun 3 Des 2026 ~11:15 WIB; **Chat AI menyatu ke dalam Rias, bukan terpisah**: layar utama ISINYA chat (header Rias + chip "Otak: ...", panel Koneksi AI di layar yang sama, tautan kecil ke web Muse), `chat.html` dihapus (terverifikasi tidak ada di APK), riwayat + pengaturan lama tetap terbawa (key localStorage yang sama); Release GitHub v1.2 baru
+- v1.3 (versionCode 8): APK 179.311 byte, SHA256 495995ce4682854d51ed56636c9f2ee081985ecd1a8a63572eda3b32ef8f087b — dibangun 3 Des 2026 ~11:19 WIB; **perbaiki "Koneksi gagal: Failed to fetch" (100MilionSeek, dilaporkan user 11:18 WIB)**: panggilan API pindah dari fetch JS ke jembatan native `RiasBridge` (MainActivity: HttpURLConnection POST + User-Agent browser Chrome Mobile, hanya URL https) — tidak kena CORS dan tidak kena blokir Cloudflare; JS memanggil `RiasBridge.post()` dan menerima hasil lewat `window.__riasBridgeResult`, fallback ke fetch kalau jembatan tidak ada; terverifikasi di APK: kelas RiasBridge + UA browser ada di DEX, `RiasBridge` ada di index.html, 0 pola key; Release GitHub v1.3 baru

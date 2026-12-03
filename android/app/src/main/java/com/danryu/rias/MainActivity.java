@@ -3,10 +3,22 @@ package com.danryu.rias;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
 
 /**
  * Rias — satu layar chat yang menyatu dengan koneksi AI. Layar awal
@@ -18,6 +30,15 @@ import android.webkit.WebViewClient;
  * Batasan jujur: otak yang menjawab adalah model yang dipilih, bukan
  * Rias. Key hanya tersimpan di localStorage HP user, tidak ada key
  * yang tertanam di aplikasi ini.
+ *
+ * Jembatan native (RiasBridge): panggilan API TIDAK dilakukan lewat
+ * fetch JavaScript — halaman file:// diblokir CORS oleh sebagian
+ * penyedia (100MilionSeek: "Failed to fetch" di Tes Koneksi v1.2).
+ * JavaScript memanggil RiasBridge.post(), kode native Android yang
+ * melakukan POST (dengan User-Agent browser, karena Cloudflare di
+ * 100MilionSeek memblokir User-Agent non-browser) lalu mengembalikan
+ * hasilnya lewat window.__riasBridgeResult. Jembatan ini hanya bisa
+ * dipanggil halaman lokal aplikasi ini, dan hanya untuk URL https.
  */
 public class MainActivity extends Activity {
 
@@ -33,6 +54,9 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         webView.setWebViewClient(new WebViewClient());
+        // Jembatan native untuk panggilan API (lihat komentar kelas di
+        // atas): tanpa ini, fetch dari halaman file:// kena blokir CORS.
+        webView.addJavascriptInterface(new RiasBridge(), "RiasBridge");
         // Jarak aman dari status bar (jam) & tombol navigasi bawah:
         // env(safe-area-inset-*) di CSS saja TIDAK cukup — di WebView
         // nilainya sering 0. Jadi jarak diambil langsung dari Android
@@ -63,6 +87,73 @@ public class MainActivity extends Activity {
             webView.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    /** Jembatan native: POST https dari kode Android (bukan fetch JS). */
+    public class RiasBridge {
+        // User-Agent browser WAJIB: Cloudflare di 100MilionSeek memblokir
+        // User-Agent non-browser (pelajaran dari konektor 100MilionSeek).
+        private static final String BROWSER_UA =
+                "Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 "
+                + "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
+
+        @JavascriptInterface
+        public void post(final String id, final String url,
+                         final String headersJson, final String body) {
+            new Thread(() -> {
+                int status = 0;
+                String resp = "";
+                try {
+                    if (!url.startsWith("https://")) {
+                        throw new IllegalArgumentException(
+                                "hanya URL https yang diizinkan");
+                    }
+                    HttpURLConnection conn =
+                            (HttpURLConnection) new URL(url).openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(30000);
+                    conn.setReadTimeout(60000);
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("User-Agent", BROWSER_UA);
+                    conn.setRequestProperty("Accept", "application/json");
+                    JSONObject headers = new JSONObject(headersJson);
+                    Iterator<String> keys = headers.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        conn.setRequestProperty(k, headers.getString(k));
+                    }
+                    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                    conn.setFixedLengthStreamingMode(bytes.length);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(bytes);
+                    }
+                    status = conn.getResponseCode();
+                    InputStream is = (status >= 200 && status < 300)
+                            ? conn.getInputStream() : conn.getErrorStream();
+                    if (is != null) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = is.read(buf)) != -1) {
+                            baos.write(buf, 0, n);
+                        }
+                        resp = baos.toString(StandardCharsets.UTF_8.name());
+                    }
+                    conn.disconnect();
+                } catch (Exception e) {
+                    resp = e.getMessage() != null
+                            ? e.getMessage() : e.toString();
+                }
+                final int fStatus = status;
+                final String fResp = resp;
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    String js = "window.__riasBridgeResult("
+                            + JSONObject.quote(id) + ", " + fStatus + ", "
+                            + JSONObject.quote(fResp) + ");";
+                    webView.evaluateJavascript(js, null);
+                });
+            }).start();
         }
     }
 }
