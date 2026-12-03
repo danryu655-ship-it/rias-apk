@@ -52,3 +52,4 @@ Travel Nihongo Santai). JANGAN commit key.properties.
 ## Build terverifikasi
 
 - v1.0 (versionCode 1): APK 172.139 byte, SHA256 5286195a403a54cd23ef2ba903b095f117adfbf6c64e266ebdeb1d5c87ad8391 — dibangun 3 Des 2026 ~08:48 WIB; izin INTERNET di manifest main terverifikasi via `aapt dump permissions`; signing release keystore nihongosantai-release (CN=Danryu, O=Nihongo Santai, SHA256 32:C3:93:69:…:33:63, cocok dengan keystore, BUKAN debug); isi APK terverifikasi berisi https://muse.ai + tombol "Buka Chat Rias"
+- v1.0 build 2 (versionCode 2): APK 172.411 byte, SHA256 37f6ea93e44219ab8937729f3d2c44af92fdd3e65131e138c32f40aa67ca382d — dibangun 3 Des 2026 ~09:02 WIB; layar awal disesuaikan dengan layar HP (100dvh + safe-area-inset + viewport-fit=cover, ukuran avatar/teks ikut lebar layar); file Release v1.0 di GitHub diganti dengan build ini (tautan download sama)
