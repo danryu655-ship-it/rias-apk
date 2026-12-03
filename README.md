@@ -67,7 +67,21 @@ tidak kena blokir Cloudflare. Penyebab gagal v1.2: fetch JS dari
 halaman file:// diblokir CORS 100MilionSeek; key user TIDAK salah
 (key salah akan dibalas HTTP 401, bukan "Failed to fetch").
 
-## Sidebar (v1.8)
+## Tombol Buka Gemini (v1.9)
+
+Tombol ✨ Buka Gemini di baris header tools — sekali ketuk, membuka
+gemini.google.com **di browser HP** (bukan di WebView aplikasi),
+tempat gambar (Nano Banana) dan video (Veo) gratis dengan batas
+harian. Dibuka di browser karena login Google di WebView sering
+diblokir Google, sedangkan di browser user sudah login.
+
+Kenapa bukan "connect Google" di dalam APK: gambar/video Gemini yang
+gratis hanya ada di aplikasi dan website Gemini — lewat API semuanya
+berbayar tanpa jatah gratis (Nano Banana $0.039/gambar, Veo 3.1 Lite
+$0.05/detik; kolom Free Tier di halaman harga resmi Google tertulis
+"Not available"). Jadi login Google di APK pun tidak membuka gambar/
+video gratis. Key Gemini API gratis (AI Studio) yang sudah ada di
+panel Koneksi AI hanya berlaku untuk chat teks.
 
 Koneksi AI dan Tools Generate TIDAK lagi menumpuk di atas chat.
 Keduanya pindah ke **sidebar** (laci geser dari kiri): ketuk ☰ di
@@ -178,3 +192,4 @@ Travel Nihongo Santai). JANGAN commit key.properties.
 - v1.6 (versionCode 11): APK 182.439 byte, SHA256 2fb2820033f77d2cd48a8c09c19fd7e1b0713c07f4a2e45685991f4cfd6f8072 — dibangun 3 Des 2026 ~11:48 WIB; **tambah Tools Generate + `/video` gratis via Agnes AI**: panel baru "Tools Generate (gambar & video)" di aplikasi; `/video <deskripsi>` → Agnes `agnes-video-2.5-flash` ($0, promo terbatas, ~1 video/menit, 720p, async buat tugas + poll tiap 15 detik maks 10 menit), video tampil di chat + tersimpan di riwayat; butuh key Agnes gratis (platform.agnes-ai.com, tanpa kartu, tempel di panel Tools); jembatan native `RiasBridge` ditambah method GET (dipakai poll video) + helper JS `bridgeCall`; riset video 3 Des: Pollinations Classic resmi hanya gambar+teks (video cuma di enter ber-key), Agnes satu-satunya jalur video gratis tanpa kartu yang terverifikasi (base apihub.agnes-ai.com/v1, POST /v1/videos, GET /agnesapi?video_id=...); /video BELUM dites live (butuh key Agnes asli user); Release GitHub v1.6 baru
 - v1.7 (versionCode 12): APK 183.303 byte, SHA256 fea3006c3c2e778d16c29d85445657a2bf9e7785e355919b3a066525d0f80a93 — dibangun 3 Des 2026 ~11:52 WIB; **header tools + bahasa sehari-hari**: header di atas chat dengan tombol 🖼️ Buat Gambar / 🎬 Buat Video (ketuk → isi /gambar / /video ke kolom tulis); deteksi bahasa sehari-hari `detectMedia` — "Buatkan saya gambar Luffy one piece" langsung membuat gambar tanpa dilempar ke otak (sebelumnya otak DeepSeek menolak karena tidak punya tool gambar, screenshot user 11:50 WIB); kalimat bukan permintaan ("Gambar itu bagus", "Bisakah kamu buatkan gambar?") tetap masuk chat biasa; deteksi dites 15 kasus di Node, semua lulus; Release GitHub v1.7 baru
 - v1.8 (versionCode 13): APK 185.423 byte, SHA256 c145b47422c58d4c4202397dfa0158658489403cc61ac9c14395bae726f6f18b — dibangun 3 Des 2026 ~11:58 WIB; **sidebar + perbaikan penolakan gambar**: (1) Koneksi AI + Tools Generate pindah ke sidebar geser dari kiri (tombol ☰ di header / chip Otak; tutup via ✕ atau ketuk area gelap; terbuka sendiri kalau belum ada key); tombol Buat Gambar/Video tetap di header tools. (2) Prompt "onepiece" ditolak Pollinations 11:55 WIB (kartu "Image refused" — filter keamanan, kemungkinan nama waralaba): gambar kini diambil lewat `RiasBridge.getImage` (Accept: application/json) sehingga penolakan terdeteksi sebagai JSON error, bukan kartu gambar; kalau ada key Agnes, otomatis coba jalur kedua `agnes-image-2.5-flash`; kalau tidak ada, aplikasi menyarankan deskripsi tanpa nama merek; Release GitHub v1.8 baru
+- v1.9 (versionCode 14): APK 185.779 byte, SHA256 d29ba072d9ea308cd753e9af9a65e21b7333a774c3948c01ebb958ce1d763626 — dibangun 3 Des 2026 ~12:51 WIB; **tombol Buka Gemini**: chip ✨ Buka Gemini di baris header tools → buka gemini.google.com di browser HP via `RiasBridge.openExternal` (Intent ACTION_VIEW, hanya https); di sana gambar (Nano Banana) + video (Veo) gratis dengan batas harian; riset 3 Des: login Google di APK TIDAK membuka gambar/video gratis — API Gemini untuk gambar/video semuanya berbayar tanpa jatah gratis ("Not available" di kolom Free Tier halaman harga resmi), gratisnya hanya di aplikasi/website Gemini; key Gemini API gratis hanya untuk chat teks; Release GitHub v1.9 baru

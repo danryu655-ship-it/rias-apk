@@ -1,6 +1,8 @@
 package com.danryu.rias;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -109,6 +111,28 @@ public class MainActivity extends Activity {
         public void get(final String id, final String url,
                         final String headersJson) {
             request(id, url, headersJson, null, false);
+        }
+
+        /**
+         * Buka URL di browser HP (bukan di WebView aplikasi): login
+         * Google di WebView sering diblokir Google ("disallowed
+         * useragent"), sedangkan di browser user sudah login. Dipakai
+         * tombol Buka Gemini — gambar/video gratis di gemini.google.com
+         * hanya ada di web/aplikasi Gemini, bukan lewat API (API-nya
+         * berbayar semua: Nano Banana & Veo tanpa jatah gratis).
+         */
+        @JavascriptInterface
+        public void openExternal(final String url) {
+            try {
+                if (!url.startsWith("https://")) {
+                    return;
+                }
+                Intent intent = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse(url));
+                startActivity(intent);
+            } catch (Exception e) {
+                // Abaikan: tidak ada browser yang bisa menangani.
+            }
         }
 
         /**

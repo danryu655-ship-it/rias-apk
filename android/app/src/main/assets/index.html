@@ -141,6 +141,7 @@
 <div class="toolsbar">
   <button class="toolchip" id="chipImage" type="button">🖼️ Buat Gambar</button>
   <button class="toolchip" id="chipVideo" type="button">🎬 Buat Video</button>
+  <button class="toolchip" id="chipGemini" type="button">✨ Buka Gemini</button>
   <span class="toolhint">atau ketik: buatkan saya gambar ...</span>
 </div>
 
@@ -172,6 +173,7 @@
   <summary>Tools Generate (gambar &amp; video)</summary>
   <p class="hint"><b>/gambar</b> — Pollinations Classic, gratis terus, tanpa key, 1 gambar/45 detik. Sudah aktif.</p>
   <p class="hint"><b>/video</b> — Agnes AI agnes-video-2.5-flash, gratis (promo terbatas), ~1 video/menit. Butuh key gratis: daftar di platform.agnes-ai.com (tanpa kartu), buat key, tempel di bawah.</p>
+  <p class="hint"><b>Gemini (web)</b> — gambar &amp; video gratis dengan batas harian di gemini.google.com (Nano Banana + Veo). Ketuk tombol Buka Gemini di atas — dibuka di browser HP, bukan di aplikasi.</p>
   <label for="videoKey">Key Agnes AI (hanya tersimpan di HP ini)</label>
   <input id="videoKey" type="password" placeholder="Tempel key Agnes di sini" autocomplete="off">
   <div class="row">
@@ -867,6 +869,15 @@
   document.getElementById("chipVideo").addEventListener("click", function () {
     inputEl.value = "/video ";
     inputEl.focus();
+  });
+  document.getElementById("chipGemini").addEventListener("click", function () {
+    // Buka di browser HP (bukan di WebView aplikasi): login Google di
+    // WebView sering diblokir Google, dan di browser user sudah login.
+    if (window.RiasBridge && window.RiasBridge.openExternal) {
+      window.RiasBridge.openExternal("https://gemini.google.com");
+    } else {
+      window.open("https://gemini.google.com", "_blank");
+    }
   });
   inputEl.addEventListener("keydown", function (e) {
     if (e.key === "Enter") send();
