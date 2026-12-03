@@ -67,13 +67,20 @@ tidak kena blokir Cloudflare. Penyebab gagal v1.2: fetch JS dari
 halaman file:// diblokir CORS 100MilionSeek; key user TIDAK salah
 (key salah akan dibalas HTTP 401, bukan "Failed to fetch").
 
-## Tombol Buka Gemini (v1.9)
+## Tombol Buka Gemini (v1.9–v1.10)
 
 Tombol ✨ Buka Gemini di baris header tools — sekali ketuk, membuka
-gemini.google.com **di browser HP** (bukan di WebView aplikasi),
-tempat gambar (Nano Banana) dan video (Veo) gratis dengan batas
-harian. Dibuka di browser karena login Google di WebView sering
-diblokir Google, sedangkan di browser user sudah login.
+gemini.google.com **sebagai tab di dalam aplikasi** (Chrome Custom
+Tab): tampil menutupi chat, tombol X kembali ke Rias, dan memakai
+login Chrome HP (user sudah login Google di sana) sehingga Gemini
+langsung terbuka tanpa login ulang. Di sana gambar (Nano Banana) dan
+video (Veo) gratis dengan batas harian.
+
+v1.9 sempat memakai ACTION_VIEW biasa — ternyata Android malah
+meneruskannya ke aplikasi Gemini yang terpasang (App Links), bukan
+ke browser; v1.10 menggantinya dengan `RiasBridge.openTab`
+(CustomTabsIntent, dependensi `androidx.browser:browser:1.8.0`,
+`android.useAndroidX=true` di gradle.properties).
 
 Kenapa bukan "connect Google" di dalam APK: gambar/video Gemini yang
 gratis hanya ada di aplikasi dan website Gemini — lewat API semuanya
@@ -193,3 +200,4 @@ Travel Nihongo Santai). JANGAN commit key.properties.
 - v1.7 (versionCode 12): APK 183.303 byte, SHA256 fea3006c3c2e778d16c29d85445657a2bf9e7785e355919b3a066525d0f80a93 — dibangun 3 Des 2026 ~11:52 WIB; **header tools + bahasa sehari-hari**: header di atas chat dengan tombol 🖼️ Buat Gambar / 🎬 Buat Video (ketuk → isi /gambar / /video ke kolom tulis); deteksi bahasa sehari-hari `detectMedia` — "Buatkan saya gambar Luffy one piece" langsung membuat gambar tanpa dilempar ke otak (sebelumnya otak DeepSeek menolak karena tidak punya tool gambar, screenshot user 11:50 WIB); kalimat bukan permintaan ("Gambar itu bagus", "Bisakah kamu buatkan gambar?") tetap masuk chat biasa; deteksi dites 15 kasus di Node, semua lulus; Release GitHub v1.7 baru
 - v1.8 (versionCode 13): APK 185.423 byte, SHA256 c145b47422c58d4c4202397dfa0158658489403cc61ac9c14395bae726f6f18b — dibangun 3 Des 2026 ~11:58 WIB; **sidebar + perbaikan penolakan gambar**: (1) Koneksi AI + Tools Generate pindah ke sidebar geser dari kiri (tombol ☰ di header / chip Otak; tutup via ✕ atau ketuk area gelap; terbuka sendiri kalau belum ada key); tombol Buat Gambar/Video tetap di header tools. (2) Prompt "onepiece" ditolak Pollinations 11:55 WIB (kartu "Image refused" — filter keamanan, kemungkinan nama waralaba): gambar kini diambil lewat `RiasBridge.getImage` (Accept: application/json) sehingga penolakan terdeteksi sebagai JSON error, bukan kartu gambar; kalau ada key Agnes, otomatis coba jalur kedua `agnes-image-2.5-flash`; kalau tidak ada, aplikasi menyarankan deskripsi tanpa nama merek; Release GitHub v1.8 baru
 - v1.9 (versionCode 14): APK 185.779 byte, SHA256 d29ba072d9ea308cd753e9af9a65e21b7333a774c3948c01ebb958ce1d763626 — dibangun 3 Des 2026 ~12:51 WIB; **tombol Buka Gemini**: chip ✨ Buka Gemini di baris header tools → buka gemini.google.com di browser HP via `RiasBridge.openExternal` (Intent ACTION_VIEW, hanya https); di sana gambar (Nano Banana) + video (Veo) gratis dengan batas harian; riset 3 Des: login Google di APK TIDAK membuka gambar/video gratis — API Gemini untuk gambar/video semuanya berbayar tanpa jatah gratis ("Not available" di kolom Free Tier halaman harga resmi), gratisnya hanya di aplikasi/website Gemini; key Gemini API gratis hanya untuk chat teks; Release GitHub v1.9 baru
+- v1.10 (versionCode 15): APK 1.114.939 byte, SHA256 4d6c686cbcdbea012c84a4276a686f31e71ff9da5c67a8a00e0cdf34ef8f8ac1 — dibangun 3 Des 2026 ~13:50 WIB; **Buka Gemini jadi tab di dalam aplikasi**: v1.9 ternyata membuka aplikasi Gemini (App Links), bukan browser — diganti `RiasBridge.openTab` (Chrome Custom Tab: tampil di atas chat, tombol X kembali ke Rias, login Chrome HP langsung kepakai), dependensi baru `androidx.browser:browser:1.8.0` + `android.useAndroidX=true` di gradle.properties; ukuran naik 186 KB → 1,1 MB karena pustaka AndroidX (wajar, bukan Flutter). Insiden build: (1) kunci journal dipegang daemon Gradle 9.5.0 build Inventory — ditunggu 10 menit, terbukti idle (TIME beku 00:04:16), baru dihentikan; (2) unduhan dependensi gagal PKIX bad_certificate — CA egress di cacerts JDK sudah kedaluwarsa (A8:37… vs file sistem 28:7B…), diimpor ulang + `gradle --stop` (daemon lama menyimpan cacerts lama di memori); (3) build lalu gagal karena `android.useAndroidX` belum diaktifkan — ditambahkan ke gradle.properties; Release GitHub v1.10 baru

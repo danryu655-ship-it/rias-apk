@@ -1,5 +1,6 @@
 package com.danryu.rias;
 
+import androidx.browser.customtabs.CustomTabsIntent;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
@@ -132,6 +133,31 @@ public class MainActivity extends Activity {
                 startActivity(intent);
             } catch (Exception e) {
                 // Abaikan: tidak ada browser yang bisa menangani.
+            }
+        }
+
+        /**
+         * Buka URL sebagai tab Chrome di DALAM aplikasi (Custom Tab):
+         * tampil menutupi Rias, tombol X kembali ke Rias, dan memakai
+         * login Chrome HP (user sudah login Google di sana) sehingga
+         * Gemini langsung terbuka tanpa login ulang. Ini perbaikan dari
+         * openExternal: ACTION_VIEW biasa malah membuka aplikasi
+         * Gemini (App Links), bukan browser — user maunya tetap di
+         * dalam APK Rias. Kalau Custom Tabs tidak tersedia, jatuh ke
+         * browser biasa.
+         */
+        @JavascriptInterface
+        public void openTab(final String url) {
+            try {
+                if (!url.startsWith("https://")) {
+                    return;
+                }
+                CustomTabsIntent intent = new CustomTabsIntent.Builder()
+                        .setShowTitle(true)
+                        .build();
+                intent.launchUrl(MainActivity.this, Uri.parse(url));
+            } catch (Exception e) {
+                openExternal(url);
             }
         }
 
