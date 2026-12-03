@@ -17,8 +17,11 @@
     color: #3f1d1d;
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
-    /* safe-area: konten tidak ketutup status bar & tombol navigasi HP */
-    padding: calc(16px + env(safe-area-inset-top, 0px)) 24px calc(28px + env(safe-area-inset-bottom, 0px));
+    /* safe-area: konten tidak ketutup status bar & tombol navigasi HP.
+       Padding dasar dibesarkan (32/56) sebagai pengaman bila WebView
+       tidak melaporkan inset — jarak native dari MainActivity ditambah
+       di atas ini, jadi total selalu cukup. */
+    padding: calc(32px + env(safe-area-inset-top, 0px)) 24px calc(56px + env(safe-area-inset-bottom, 0px));
     text-align: center;
     /* JANGAN overflow:hidden — kalau Display Size / ukuran font HP
        diperbesar, konten jadi lebih tinggi dari layar dan HARUS bisa
