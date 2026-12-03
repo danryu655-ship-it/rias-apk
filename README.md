@@ -75,9 +75,36 @@ terus tanpa key** (sama seperti `/gambar` di Coucou 0.6.1), dan tampil
 langsung di dalam chat. Gambar + deskripsinya tersimpan di riwayat HP.
 Batas Pollinations: 1 gambar per 45 detik (dijaga aplikasi — kalau
 terlalu cepat, aplikasi menyuruh tunggu). **Tidak butuh key otak** —
-`/gambar` jalan walau belum ada key yang ditempel. Video TIDAK ikut:
-tidak ada API video gratis yang bisa dipakai terus (sama seperti di
-Coucou — videonya cuma trial ber-key).
+`/gambar` jalan walau belum ada key yang ditempel.
+
+## /video — video gratis via Agnes AI (v1.6)
+
+Ketik `/video <deskripsi>` di chat (contoh: `/video kucing sakura
+berlari di taman`). Video dibuat lewat Agnes AI, model
+`agnes-video-2.5-flash` — **gratis $0 (promo terbatas), ~1 video per
+menit**, 720p. Alurnya async: aplikasi membuat tugas, lalu mengecek
+hasil tiap 15 detik (maksimal 10 menit) sampai video selesai, lalu
+video tampil di chat dan tersimpan di riwayat HP.
+
+**Butuh key gratis** (tanpa kartu): daftar di platform.agnes-ai.com,
+buat key, tempel di panel **Tools Generate (gambar & video)** di
+aplikasi. Key hanya tersimpan di HP. Endpoint terverifikasi dari repo
+resmi Agnes (AgnesAI-Labs/AgnesAI-Models): base
+`https://apihub.agnes-ai.com/v1`, buat tugas `POST /v1/videos`,
+cek hasil `GET /agnesapi?video_id=...&model_name=...`, tautan video
+di `metadata.url`. Panggilan lewat jembatan native `RiasBridge`
+(POST + GET baru di v1.6), bukan fetch JS.
+
+Kenapa Agnes, bukan Pollinations? Dokumen resmi Pollinations Classic
+(APIDOCS.md, dibaca 3 Des 2026) hanya punya gambar + teks — video
+hanya ada di platform berbayar/ber-key mereka (enter.pollinations.ai).
+Agnes adalah satu-satunya jalur video gratis tanpa kartu yang
+terverifikasi saat itu (aifree.dev, dicek 3 Des 2026). Jujur soal
+batasnya: alur /video BELUM dites live ujung-ke-ujung (butuh key Agnes
+asli user) — kalau server menolak, aplikasi menampilkan pesan error
+persisnya; kirim pesan itu ke Rias supaya diperbaiki. Video juga
+TIDAK bisa dibuat tanpa key sama sekali — tidak ada API video gratis
+tanpa daftar.
 
 ## Build
 
@@ -110,3 +137,4 @@ Travel Nihongo Santai). JANGAN commit key.properties.
 - v1.3 (versionCode 8): APK 179.311 byte, SHA256 495995ce4682854d51ed56636c9f2ee081985ecd1a8a63572eda3b32ef8f087b — dibangun 3 Des 2026 ~11:19 WIB; **perbaiki "Koneksi gagal: Failed to fetch" (100MilionSeek, dilaporkan user 11:18 WIB)**: panggilan API pindah dari fetch JS ke jembatan native `RiasBridge` (MainActivity: HttpURLConnection POST + User-Agent browser Chrome Mobile, hanya URL https) — tidak kena CORS dan tidak kena blokir Cloudflare; JS memanggil `RiasBridge.post()` dan menerima hasil lewat `window.__riasBridgeResult`, fallback ke fetch kalau jembatan tidak ada; terverifikasi di APK: kelas RiasBridge + UA browser ada di DEX, `RiasBridge` ada di index.html, 0 pola key; Release GitHub v1.3 baru
 - v1.4 (versionCode 9): APK 179.411 byte, SHA256 f8015f28bdcded7bdf4dde79fd1669daac6691d9df179e67ce36be1d2bc5d1c2 — dibangun 3 Des 2026 ~11:35 WIB; **tambah otak OpenCode Zen** (`https://opencode.ai/zen/v1`, model bawaan `deepseek-v4-flash-free` gratis) atas permintaan user (key dari opencode.ai); model GPT & Claude di Zen pakai endpoint lain dan tidak bisa di aplikasi ini; build sempat GAGAL 3x karena kunci journal Gradle dipegang daemon Gradle 9.5.0 idle dari build Flutter lain — `gradle --stop` versi 8.7 tidak menghentikannya (registry daemon beda versi); diperbaiki setelah daemon 9.5.0 yang idle (CPU beku) dihentikan, lalu build sukses; Release GitHub v1.4 baru
 - v1.5 (versionCode 10): APK 180.271 byte, SHA256 cd8b361b34171dcc601d3c59353b1a0d3be61682135dac8c0a31c92000ef4629 — dibangun 3 Des 2026 ~11:42 WIB; **tambah `/gambar` gratis ala Coucou ("Chouchou")**: ketik `/gambar <deskripsi>` → gambar dari Pollinations.ai Classic (gratis terus, tanpa key, 1 gambar/45 detik dijaga aplikasi), tampil inline di chat + tersimpan di riwayat; TIDAK butuh key otak; video tidak ikut (tidak ada API video gratis, sama seperti di Coucou); Release GitHub v1.5 baru
+- v1.6 (versionCode 11): APK 182.439 byte, SHA256 2fb2820033f77d2cd48a8c09c19fd7e1b0713c07f4a2e45685991f4cfd6f8072 — dibangun 3 Des 2026 ~11:48 WIB; **tambah Tools Generate + `/video` gratis via Agnes AI**: panel baru "Tools Generate (gambar & video)" di aplikasi; `/video <deskripsi>` → Agnes `agnes-video-2.5-flash` ($0, promo terbatas, ~1 video/menit, 720p, async buat tugas + poll tiap 15 detik maks 10 menit), video tampil di chat + tersimpan di riwayat; butuh key Agnes gratis (platform.agnes-ai.com, tanpa kartu, tempel di panel Tools); jembatan native `RiasBridge` ditambah method GET (dipakai poll video) + helper JS `bridgeCall`; riset video 3 Des: Pollinations Classic resmi hanya gambar+teks (video cuma di enter ber-key), Agnes satu-satunya jalur video gratis tanpa kartu yang terverifikasi (base apihub.agnes-ai.com/v1, POST /v1/videos, GET /agnesapi?video_id=...); /video BELUM dites live (butuh key Agnes asli user); Release GitHub v1.6 baru

@@ -118,6 +118,18 @@
   <div class="status" id="status"></div>
   <p class="hint" id="keyHint"></p>
 </details>
+<details class="settings" id="toolsBox">
+  <summary>Tools Generate (gambar &amp; video)</summary>
+  <p class="hint"><b>/gambar</b> — Pollinations Classic, gratis terus, tanpa key, 1 gambar/45 detik. Sudah aktif.</p>
+  <p class="hint"><b>/video</b> — Agnes AI agnes-video-2.5-flash, gratis (promo terbatas), ~1 video/menit. Butuh key gratis: daftar di platform.agnes-ai.com (tanpa kartu), buat key, tempel di bawah.</p>
+  <label for="videoKey">Key Agnes AI (hanya tersimpan di HP ini)</label>
+  <input id="videoKey" type="password" placeholder="Tempel key Agnes di sini" autocomplete="off">
+  <div class="row">
+    <button class="btn-red" id="saveVideoKey" type="button">Simpan Key Video</button>
+    <button class="btn-ghost" id="deleteVideoKey" type="button">Hapus Key</button>
+  </div>
+  <div class="status" id="videoStatus"></div>
+</details>
 
 <p class="webline">Mau Rias yang asli? <a href="https://muse.ai">Buka di web Muse</a> (login dulu kalau diminta).</p>
 
@@ -203,6 +215,7 @@
     if (saved && saved.provider) settings = saved;
   } catch (e) { /* abaikan, pakai bawaan */ }
   if (!settings.keys) settings.keys = {};
+  if (typeof settings.videoKey === "undefined") settings.videoKey = "";
 
   var history = [];
   try {
@@ -290,14 +303,103 @@
     messagesEl.scrollTop = messagesEl.scrollHeight;
     return div;
   }
+  // Video gratis (Agnes AI, model agnes-video-2.5-flash $0, promo
+  // terbatas, ~1 video/menit). Butuh key gratis dari platform.agnes-ai.com
+  // (tanpa kartu). Alur async: POST /v1/videos -> video_id, lalu poll
+  // GET /agnesapi?video_id=...&model_name=... sampai selesai.
+  var AGNES_BASE = "https://apihub.agnes-ai.com/v1";
+  var AGNES_VIDEO_MODEL = "agnes-video-2.5-flash";
+  var AGNES_VIDEO_RATE_MS = 60000;
+  var lastVideoAt = 0;
+  function addVideoMessage(prompt, url) {
+    var div = document.createElement("div");
+    div.className = "msg ai";
+    var cap = document.createElement("div");
+    cap.textContent = "🎬 " + prompt;
+    cap.style.marginBottom = "8px";
+    var vid = document.createElement("video");
+    vid.src = url;
+    vid.controls = true;
+    vid.playsInline = true;
+    vid.preload = "metadata";
+    vid.style.width = "100%";
+    vid.style.borderRadius = "12px";
+    vid.style.display = "block";
+    vid.style.background = "#000";
+    vid.onerror = function () {
+      vid.remove();
+      var err = document.createElement("div");
+      err.textContent = "Video tidak bisa diputar di sini — coba buka lagi nanti, atau unduh dari tautan video.";
+      div.appendChild(err);
+    };
+    var foot = document.createElement("div");
+    foot.textContent = "Agnes AI agnes-video-2.5-flash (gratis)";
+    foot.style.fontSize = "11px";
+    foot.style.color = "#7f4a4a";
+    foot.style.marginTop = "6px";
+    div.appendChild(cap);
+    div.appendChild(vid);
+    div.appendChild(foot);
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return div;
+  }
+  function parseVideoResult(raw) {
+    try {
+      var d = JSON.parse(raw);
+      var inner = d.data || d;
+      var status = String(inner.status || inner.state || d.status || "").toLowerCase();
+      var url = (inner.metadata && inner.metadata.url)
+        || inner.url || inner.video_url || inner.videoUrl
+        || (d.metadata && d.metadata.url) || d.url || d.video_url || "";
+      var err = inner.message || inner.error || d.message || d.error || "";
+      if (typeof err === "object") err = err.message || JSON.stringify(err);
+      return { status: status, url: url, error: String(err || "") };
+    } catch (e) { return { status: "", url: "", error: raw.slice(0, 200) }; }
+  }
+  function pollVideo(videoId, prompt, typing, triesLeft) {
+    if (triesLeft <= 0) {
+      typing.remove();
+      addMessage("ai", "Video masih diproses setelah 10 menit (video_id: " + videoId + "). Coba /video lagi nanti dengan prompt yang sama.", "err");
+      return;
+    }
+    var pollUrl = "https://apihub.agnes-ai.com/agnesapi?video_id="
+      + encodeURIComponent(videoId) + "&model_name="
+      + encodeURIComponent(AGNES_VIDEO_MODEL);
+    bridgeCall("GET", pollUrl, { "Authorization": "Bearer " + settings.videoKey }, null, function (status, raw) {
+      if (status !== 200) {
+        typing.remove();
+        addMessage("ai", "Gagal mengecek video (HTTP " + status + "): " + raw.slice(0, 200), "err");
+        return;
+      }
+      var r = parseVideoResult(raw);
+      if (r.status === "completed" || r.status === "success" || r.status === "succeeded") {
+        typing.remove();
+        if (!r.url) {
+          addMessage("ai", "Video selesai tapi tautannya tidak terbaca. Balasan server: " + raw.slice(0, 200), "err");
+          return;
+        }
+        history.push({ role: "assistant", content: "🎬 " + prompt, video: r.url });
+        saveHistory();
+        addVideoMessage(prompt, r.url);
+      } else if (r.status === "failed" || r.status === "error") {
+        typing.remove();
+        addMessage("ai", "Video gagal dibuat" + (r.error ? ": " + r.error : ". Coba prompt lain."), "err");
+      } else {
+        // masih diproses / antre — cek lagi 15 detik kemudian
+        setTimeout(function () { pollVideo(videoId, prompt, typing, triesLeft - 1); }, 15000);
+      }
+    });
+  }
   function renderHistory() {
     messagesEl.innerHTML = "";
     if (history.length === 0) {
-      addMessage("ai", "Halo, aku Rias! Pilih otak di atas, tempel key-nya, lalu tulis pesan. Key hanya tersimpan di HP ini. Ketik /gambar kucing sakura untuk buat gambar gratis (tanpa key).", "ai");
+      addMessage("ai", "Halo, aku Rias! Pilih otak di atas, tempel key-nya, lalu tulis pesan. Key hanya tersimpan di HP ini. Ketik /gambar kucing sakura untuk buat gambar gratis (tanpa key), atau /video kucing sakura untuk buat video — butuh key Agnes gratis, lihat Tools Generate di atas.", "ai");
       return;
     }
     history.forEach(function (m) {
       if (m.image) { addImageMessage(m.content.replace(/^🖼️ /, ""), m.image); }
+      else if (m.video) { addVideoMessage(m.content.replace(/^🎬 /, ""), m.video); }
       else { addMessage(m.role === "user" ? "user" : "ai", m.content); }
     });
   }
@@ -312,6 +414,34 @@
     delete pending[id];
     if (fn) fn(status, raw);
   };
+  // Panggilan generik lewat jembatan native (POST/GET). Dipakai /video;
+  // chat tetap pakai callApi di bawah.
+  function bridgeCall(method, url, headers, body, cb) {
+    var id = "bc" + Date.now() + Math.floor(Math.random() * 100000);
+    var timer = setTimeout(function () {
+      delete pending[id];
+      cb(0, "Timeout 65 detik — server tidak menjawab.");
+    }, 65000);
+    pending[id] = function (status, raw) {
+      clearTimeout(timer);
+      cb(status, raw);
+    };
+    if (window.RiasBridge && window.RiasBridge.post && window.RiasBridge.get) {
+      if (method === "GET") {
+        window.RiasBridge.get(id, url, JSON.stringify(headers));
+      } else {
+        window.RiasBridge.post(id, url, JSON.stringify(headers), body || "");
+      }
+      return;
+    }
+    fetch(url, {
+      method: method,
+      headers: headers,
+      body: method === "GET" ? undefined : body
+    }).then(function (res) {
+      return res.text().then(function (raw) { cb(res.status, raw); });
+    }).catch(function (err) { cb(0, String(err && err.message || err)); });
+  }
   function parseReply(status, raw) {
     var data = null;
     try { data = JSON.parse(raw); } catch (e) {}
@@ -368,6 +498,58 @@
   function send() {
     var text = inputEl.value.trim();
     if (!text || busy) return;
+    // /video <deskripsi> — video gratis via Agnes AI (butuh key gratis,
+    // lihat panel Tools Generate). Async: buat tugas, lalu poll.
+    if (/^\/video(\s|$)/i.test(text)) {
+      var vprompt = text.replace(/^\/video\s*/i, "").trim();
+      inputEl.value = "";
+      if (!vprompt) {
+        addMessage("ai", "Tulis deskripsinya setelah /video, contoh: /video kucing sakura berlari di taman", "err");
+        return;
+      }
+      if (!settings.videoKey) {
+        addMessage("ai", "/video butuh key Agnes AI gratis. Buka panel Tools Generate di atas, daftar di platform.agnes-ai.com (tanpa kartu), lalu tempel key-nya.", "err");
+        return;
+      }
+      var vnow = Date.now();
+      var vwaitMs = AGNES_VIDEO_RATE_MS - (vnow - lastVideoAt);
+      if (vwaitMs > 0) {
+        addMessage("ai", "Tunggu " + Math.ceil(vwaitMs / 1000) + " detik lagi — batas Agnes 1 video per menit.", "err");
+        return;
+      }
+      lastVideoAt = vnow;
+      history.push({ role: "user", content: text });
+      addMessage("user", text);
+      saveHistory();
+      var vtyping = addMessage("ai", "Membuat video... (biasanya beberapa menit, jangan tutup aplikasi)", "typing");
+      bridgeCall("POST", AGNES_BASE + "/videos",
+        { "Content-Type": "application/json", "Authorization": "Bearer " + settings.videoKey },
+        JSON.stringify({ model: AGNES_VIDEO_MODEL, prompt: vprompt }),
+        function (status, raw) {
+          if (status < 200 || status >= 300) {
+            vtyping.remove();
+            var emsg = raw.slice(0, 200);
+            try {
+              var ed = JSON.parse(raw);
+              emsg = (ed.error && (ed.error.message || ed.error.code)) || ed.message || emsg;
+            } catch (e) {}
+            addMessage("ai", "Gagal membuat video (HTTP " + status + "): " + emsg, "err");
+            return;
+          }
+          var vid = "";
+          try {
+            var vd = JSON.parse(raw);
+            vid = (vd.data && vd.data.video_id) || vd.video_id || vd.id || vd.task_id || "";
+          } catch (e) {}
+          if (!vid) {
+            vtyping.remove();
+            addMessage("ai", "Video dibuat tapi id tugasnya tidak terbaca. Balasan server: " + raw.slice(0, 200), "err");
+            return;
+          }
+          pollVideo(vid, vprompt, vtyping, 40);
+        });
+      return;
+    }
     // /gambar <deskripsi> — gambar gratis, TIDAK butuh key otak.
     if (/^\/gambar(\s|$)/i.test(text)) {
       var prompt = text.replace(/^\/gambar\s*/i, "").trim();
@@ -486,6 +668,31 @@
     saveHistory();
     renderHistory();
   });
+  var videoKeyEl = document.getElementById("videoKey");
+  var videoStatusEl = document.getElementById("videoStatus");
+  function setVideoStatus(text, ok) {
+    videoStatusEl.textContent = text;
+    videoStatusEl.className = "status " + (ok ? "ok" : "err");
+  }
+  function refreshVideoForm() {
+    videoKeyEl.value = settings.videoKey || "";
+    if (settings.videoKey) setVideoStatus("Key video tersimpan — /video siap dipakai.", true);
+    else setVideoStatus("Belum ada key video — /video butuh key Agnes gratis.", false);
+  }
+  document.getElementById("saveVideoKey").addEventListener("click", function () {
+    var k = videoKeyEl.value.trim();
+    if (!k) { setVideoStatus("Key masih kosong.", false); return; }
+    settings.videoKey = k;
+    saveSettings();
+    videoKeyEl.value = k;
+    setVideoStatus("Key video tersimpan di HP ini.", true);
+  });
+  document.getElementById("deleteVideoKey").addEventListener("click", function () {
+    settings.videoKey = "";
+    saveSettings();
+    videoKeyEl.value = "";
+    setVideoStatus("Key video dihapus dari HP.", true);
+  });
   sendBtn.addEventListener("click", send);
   inputEl.addEventListener("keydown", function (e) {
     if (e.key === "Enter") send();
@@ -493,6 +700,7 @@
 
   fillProviderSelect();
   refreshForm();
+  refreshVideoForm();
   renderHistory();
 })();
 </script>

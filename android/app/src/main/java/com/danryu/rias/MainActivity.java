@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Jembatan native: POST https dari kode Android (bukan fetch JS). */
+    /** Jembatan native: POST/GET https dari kode Android (bukan fetch JS). */
     public class RiasBridge {
         // User-Agent browser WAJIB: Cloudflare di 100MilionSeek memblokir
         // User-Agent non-browser (pelajaran dari konektor 100MilionSeek).
@@ -101,6 +101,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void post(final String id, final String url,
                          final String headersJson, final String body) {
+            request(id, url, headersJson, body, true);
+        }
+
+        @JavascriptInterface
+        public void get(final String id, final String url,
+                        final String headersJson) {
+            request(id, url, headersJson, null, false);
+        }
+
+        private void request(final String id, final String url,
+                             final String headersJson, final String body,
+                             final boolean isPost) {
             new Thread(() -> {
                 int status = 0;
                 String resp = "";
@@ -111,10 +123,9 @@ public class MainActivity extends Activity {
                     }
                     HttpURLConnection conn =
                             (HttpURLConnection) new URL(url).openConnection();
-                    conn.setRequestMethod("POST");
+                    conn.setRequestMethod(isPost ? "POST" : "GET");
                     conn.setConnectTimeout(30000);
                     conn.setReadTimeout(60000);
-                    conn.setDoOutput(true);
                     conn.setRequestProperty("User-Agent", BROWSER_UA);
                     conn.setRequestProperty("Accept", "application/json");
                     JSONObject headers = new JSONObject(headersJson);
@@ -123,10 +134,13 @@ public class MainActivity extends Activity {
                         String k = keys.next();
                         conn.setRequestProperty(k, headers.getString(k));
                     }
-                    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-                    conn.setFixedLengthStreamingMode(bytes.length);
-                    try (OutputStream os = conn.getOutputStream()) {
-                        os.write(bytes);
+                    if (isPost) {
+                        conn.setDoOutput(true);
+                        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                        conn.setFixedLengthStreamingMode(bytes.length);
+                        try (OutputStream os = conn.getOutputStream()) {
+                            os.write(bytes);
+                        }
                     }
                     status = conn.getResponseCode();
                     InputStream is = (status >= 200 && status < 300)
