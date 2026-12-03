@@ -1,0 +1,54 @@
+# Rias — Pembuka Chat (APK)
+
+Aplikasi Android **Pembuka Rias**: layar awal bermerek Rias (avatar R,
+"Halo, aku Rias...", tombol **Buka Chat Rias**) yang membuka chat Rias di
+web Muse (https://muse.ai) di dalam WebView aplikasi.
+
+## Yang aplikasi ini TIDAK lakukan
+
+- **Bukan Rias itu sendiri.** Rias tidak punya API publik, jadi tidak ada
+  APK yang bisa menjalankan Rias di dalam aplikasi. Aplikasi ini hanya
+  membukakan jalan ke chat Rias di web Muse.
+- **Login tidak dibagikan.** Kalau web Muse meminta login, user login
+  sendiri di dalam WebView; aplikasi ini tidak menyimpan atau meneruskan
+  password apa pun.
+- **Butuh internet.** Tanpa koneksi, yang tampil hanya layar awal + pesan
+  bahwa chat tidak bisa dibuka.
+
+## Struktur repo
+
+```
+android/                        # proyek Android (WebView wrapper)
+  settings.gradle
+  build.gradle
+  gradle.properties
+  app/build.gradle
+  app/src/main/AndroidManifest.xml
+  app/src/main/java/com/danryu/rias/MainActivity.java
+  app/src/main/assets/index.html   # layar awal (sumber kebenaran)
+  app/src/main/res/mipmap-*/       # ikon launcher (R merah + sakura)
+icon-src/                       # ikon sumber hasil generate
+```
+
+## Build
+
+Toolchain: Android SDK platform 35 + build-tools 35.0.0, JDK 17 Corretto,
+Gradle 8.7. AGP 8.5.2 meminta build-tools 34.0.0 — pin ke 35.0.0.
+
+```sh
+cd android
+JAVA_HOME=~/workspace/jdk17 ANDROID_HOME=~/workspace/android-sdk \
+GRADLE_USER_HOME=~/workspace/gradle-home \
+JAVA_TOOL_OPTIONS=-Djava.net.preferIPv4Stack=true \
+~/workspace/gradle-8.7/bin/gradle assembleRelease
+# APK: android/app/build/outputs/apk/release/app-release.apk
+```
+
+Signing release: `android/key.properties` (gitignored) + signingConfig
+release di `app/build.gradle`, memakai keystore bersama
+`~/workspace/keystore/nihongosantai-release.keystore` (sama seperti
+Travel Nihongo Santai). JANGAN commit key.properties.
+
+## Build terverifikasi
+
+- v1.0 (versionCode 1): APK 172.139 byte, SHA256 5286195a403a54cd23ef2ba903b095f117adfbf6c64e266ebdeb1d5c87ad8391 — dibangun 3 Des 2026 ~08:48 WIB; izin INTERNET di manifest main terverifikasi via `aapt dump permissions`; signing release keystore nihongosantai-release (CN=Danryu, O=Nihongo Santai, SHA256 32:C3:93:69:…:33:63, cocok dengan keystore, BUKAN debug); isi APK terverifikasi berisi https://muse.ai + tombol "Buka Chat Rias"
