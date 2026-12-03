@@ -67,6 +67,30 @@ tidak kena blokir Cloudflare. Penyebab gagal v1.2: fetch JS dari
 halaman file:// diblokir CORS 100MilionSeek; key user TIDAK salah
 (key salah akan dibalas HTTP 401, bukan "Failed to fetch").
 
+## Sidebar (v1.8)
+
+Koneksi AI dan Tools Generate TIDAK lagi menumpuk di atas chat.
+Keduanya pindah ke **sidebar** (laci geser dari kiri): ketuk ☰ di
+pojok kiri atas header, atau ketuk chip "Otak: ..." di kanan atas.
+Tutup dengan ✕, atau ketuk area gelap di luar sidebar. Kalau belum
+ada key, sidebar terbuka sendiri saat aplikasi dibuka.
+
+## Penolakan prompt gambar (v1.8)
+
+Pollinations punya filter keamanan yang menolak sebagian prompt —
+mis. "onepiece" ditolak 3 Des ~11:55 WIB (kemungkinan nama waralaba).
+Sebelum v1.8, penolakan itu tampil sebagai kartu gambar "Image
+refused" dan aplikasi tidak tahu prompt ditolak, karena <img> biasa
+memuat kartu itu sebagai gambar sukses (HTTP 200). Sejak v1.8,
+gambar diambil lewat jembatan native `RiasBridge.getImage` (header
+`Accept: application/json`) — server membalas prompt yang ditolak
+sebagai JSON error, dan aplikasi menampilkannya sebagai pesan jelas.
+Kalau ada key Agnes (yang sama dengan /video), aplikasi otomatis
+mencoba jalur kedua: Agnes `agnes-image-2.5-flash`. Kalau tidak ada
+key Agnes, aplikasi menyarankan deskripsi yang lebih panjang tanpa
+nama merek, mis. "bajak laut anime bertopi jerami di kapal, matahari
+terbenam".
+
 ## Header tools + bahasa sehari-hari (v1.7)
 
 Di atas chat ada **header tools**: tombol 🖼️ Buat Gambar dan 🎬 Buat
@@ -153,3 +177,4 @@ Travel Nihongo Santai). JANGAN commit key.properties.
 - v1.5 (versionCode 10): APK 180.271 byte, SHA256 cd8b361b34171dcc601d3c59353b1a0d3be61682135dac8c0a31c92000ef4629 — dibangun 3 Des 2026 ~11:42 WIB; **tambah `/gambar` gratis ala Coucou ("Chouchou")**: ketik `/gambar <deskripsi>` → gambar dari Pollinations.ai Classic (gratis terus, tanpa key, 1 gambar/45 detik dijaga aplikasi), tampil inline di chat + tersimpan di riwayat; TIDAK butuh key otak; video tidak ikut (tidak ada API video gratis, sama seperti di Coucou); Release GitHub v1.5 baru
 - v1.6 (versionCode 11): APK 182.439 byte, SHA256 2fb2820033f77d2cd48a8c09c19fd7e1b0713c07f4a2e45685991f4cfd6f8072 — dibangun 3 Des 2026 ~11:48 WIB; **tambah Tools Generate + `/video` gratis via Agnes AI**: panel baru "Tools Generate (gambar & video)" di aplikasi; `/video <deskripsi>` → Agnes `agnes-video-2.5-flash` ($0, promo terbatas, ~1 video/menit, 720p, async buat tugas + poll tiap 15 detik maks 10 menit), video tampil di chat + tersimpan di riwayat; butuh key Agnes gratis (platform.agnes-ai.com, tanpa kartu, tempel di panel Tools); jembatan native `RiasBridge` ditambah method GET (dipakai poll video) + helper JS `bridgeCall`; riset video 3 Des: Pollinations Classic resmi hanya gambar+teks (video cuma di enter ber-key), Agnes satu-satunya jalur video gratis tanpa kartu yang terverifikasi (base apihub.agnes-ai.com/v1, POST /v1/videos, GET /agnesapi?video_id=...); /video BELUM dites live (butuh key Agnes asli user); Release GitHub v1.6 baru
 - v1.7 (versionCode 12): APK 183.303 byte, SHA256 fea3006c3c2e778d16c29d85445657a2bf9e7785e355919b3a066525d0f80a93 — dibangun 3 Des 2026 ~11:52 WIB; **header tools + bahasa sehari-hari**: header di atas chat dengan tombol 🖼️ Buat Gambar / 🎬 Buat Video (ketuk → isi /gambar / /video ke kolom tulis); deteksi bahasa sehari-hari `detectMedia` — "Buatkan saya gambar Luffy one piece" langsung membuat gambar tanpa dilempar ke otak (sebelumnya otak DeepSeek menolak karena tidak punya tool gambar, screenshot user 11:50 WIB); kalimat bukan permintaan ("Gambar itu bagus", "Bisakah kamu buatkan gambar?") tetap masuk chat biasa; deteksi dites 15 kasus di Node, semua lulus; Release GitHub v1.7 baru
+- v1.8 (versionCode 13): APK 185.423 byte, SHA256 c145b47422c58d4c4202397dfa0158658489403cc61ac9c14395bae726f6f18b — dibangun 3 Des 2026 ~11:58 WIB; **sidebar + perbaikan penolakan gambar**: (1) Koneksi AI + Tools Generate pindah ke sidebar geser dari kiri (tombol ☰ di header / chip Otak; tutup via ✕ atau ketuk area gelap; terbuka sendiri kalau belum ada key); tombol Buat Gambar/Video tetap di header tools. (2) Prompt "onepiece" ditolak Pollinations 11:55 WIB (kartu "Image refused" — filter keamanan, kemungkinan nama waralaba): gambar kini diambil lewat `RiasBridge.getImage` (Accept: application/json) sehingga penolakan terdeteksi sebagai JSON error, bukan kartu gambar; kalau ada key Agnes, otomatis coba jalur kedua `agnes-image-2.5-flash`; kalau tidak ada, aplikasi menyarankan deskripsi tanpa nama merek; Release GitHub v1.8 baru

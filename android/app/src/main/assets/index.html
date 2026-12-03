@@ -70,6 +70,33 @@
   }
   .toolchip:active { background: #ffe4e6; }
   .toolhint { font-size: 11px; color: #7f4a4a; white-space: nowrap; }
+  .menu {
+    background: none; border: none; color: #fff; font-size: 22px;
+    cursor: pointer; padding: 4px 2px; flex-shrink: 0; line-height: 1;
+  }
+  .drawer-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 40;
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 85%; max-width: 340px;
+    background: #fff5f6; z-index: 50; transform: translateX(-105%);
+    transition: transform .25s ease; overflow-y: auto; padding: 14px 12px 24px;
+    box-shadow: 2px 0 16px rgba(0,0,0,.2);
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px;
+  }
+  .drawer-head strong { font-size: 16px; }
+  .drawer-close {
+    background: #ffe4e6; border: none; color: #7f1d1d; font-size: 15px;
+    width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+  }
+  .drawer details.settings { margin: 0 0 10px; }
+  .drawer .webline { margin: 4px 0 0; }
   #messages {
     flex: 1; overflow-y: auto; padding: 14px 12px;
     display: flex; flex-direction: column; gap: 10px;
@@ -103,6 +130,7 @@
 </head>
 <body>
 <header>
+  <button class="menu" id="menuBtn" type="button" aria-label="Menu">☰</button>
   <div class="avatar">R</div>
   <div>
     <h1>Rias</h1>
@@ -116,6 +144,12 @@
   <span class="toolhint">atau ketik: buatkan saya gambar ...</span>
 </div>
 
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <strong>Pengaturan</strong>
+    <button class="drawer-close" id="drawerClose" type="button" aria-label="Tutup">✕</button>
+  </div>
 <details class="settings" id="settingsBox">
   <summary>Koneksi AI (otak &amp; key)</summary>
   <label for="provider">Otak (penyedia AI)</label>
@@ -148,6 +182,7 @@
 </details>
 
 <p class="webline">Mau Rias yang asli? <a href="https://muse.ai">Buka di web Muse</a> (login dulu kalau diminta).</p>
+</aside>
 
 <div id="messages"></div>
 <div class="clear"><button id="clearChat" type="button">Hapus riwayat chat</button></div>
@@ -289,7 +324,7 @@
   // yang tersimpan di riwayat akan tampil sama saat dibuka lagi.
   var POLLINATIONS_RATE_MS = 45000;
   var lastImageAt = 0;
-  function addImageMessage(prompt, url) {
+  function addImageMessage(prompt, url, source) {
     var div = document.createElement("div");
     div.className = "msg ai";
     var cap = document.createElement("div");
@@ -308,7 +343,7 @@
       div.appendChild(err);
     };
     var foot = document.createElement("div");
-    foot.textContent = "Pollinations (gratis, tanpa key)";
+    foot.textContent = source || "Pollinations (gratis, tanpa key)";
     foot.style.fontSize = "11px";
     foot.style.color = "#7f4a4a";
     foot.style.marginTop = "6px";
@@ -407,6 +442,75 @@
       }
     });
   }
+  // Ambil gambar Pollinations lewat jembatan native, supaya penolakan
+  // filter bisa terdeteksi: <img> biasa memuat kartu "Image refused"
+  // sebagai gambar sukses (HTTP 200), jadi aplikasi tidak tahu prompt
+  // ditolak. Lewat jembatan (Accept: application/json) server membalas
+  // prompt yang ditolak sebagai JSON error — itu yang kita tangkap.
+  function fetchPollinationsImage(url, cb) {
+    if (window.RiasBridge && window.RiasBridge.getImage) {
+      var id = "gi" + Date.now() + Math.floor(Math.random() * 100000);
+      var timer = setTimeout(function () {
+        delete pending[id];
+        cb(false, "Timeout 65 detik — server tidak menjawab.");
+      }, 65000);
+      pending[id] = function (status, raw) {
+        clearTimeout(timer);
+        if (status !== 200) { cb(false, "HTTP " + status + ": " + raw.slice(0, 200)); return; }
+        if (raw.indexOf("data:image/") === 0) { cb(true, raw); return; }
+        var msg = raw;
+        try {
+          var d = JSON.parse(raw);
+          if (d.url) { cb(true, d.url); return; }
+          msg = (d.error && (d.error.message || d.error.code)) || d.message || raw;
+        } catch (e) {}
+        cb(false, String(msg).slice(0, 300));
+      };
+      window.RiasBridge.getImage(id, url);
+      return;
+    }
+    // Fallback: halaman dibuka di browser biasa — muat langsung
+    // (tidak bisa mendeteksi penolakan filter).
+    var img = new Image();
+    img.onload = function () { cb(true, url); };
+    img.onerror = function () { cb(false, "Gagal memuat gambar."); };
+    img.src = url;
+  }
+  // Jalur kedua kalau Pollinations menolak prompt: Agnes AI
+  // (agnes-image-2.5-flash), memakai key Agnes yang sama dengan /video.
+  function tryAgnesImage(prompt, pollError) {
+    if (!settings.videoKey) {
+      addMessage("ai", "Pollinations menolak prompt ini (" + pollError + "). Coba deskripsi yang lebih panjang tanpa nama merek, mis. 'bajak laut anime bertopi jerami di kapal, matahari terbenam'. Atau tempel key Agnes gratis di sidebar Tools Generate supaya ada jalur kedua.", "err");
+      return;
+    }
+    var typing = addMessage("ai", "Pollinations menolak — mencoba lewat Agnes...", "typing");
+    bridgeCall("POST", AGNES_BASE + "/images/generations",
+      { "Content-Type": "application/json", "Authorization": "Bearer " + settings.videoKey },
+      JSON.stringify({ model: "agnes-image-2.5-flash", prompt: prompt }),
+      function (status, raw) {
+        typing.remove();
+        if (status < 200 || status >= 300) {
+          var emsg = raw.slice(0, 200);
+          try { var ed = JSON.parse(raw); emsg = (ed.error && (ed.error.message || ed.error.code)) || ed.message || emsg; } catch (e) {}
+          addMessage("ai", "Pollinations menolak prompt ini (" + pollError + "), dan Agnes juga gagal (HTTP " + status + "): " + emsg + ". Coba deskripsi lain.", "err");
+          return;
+        }
+        var u = "";
+        try {
+          var d = JSON.parse(raw);
+          var item = d.data && d.data[0];
+          if (item) u = item.url || (item.b64_json ? "data:image/png;base64," + item.b64_json : "");
+          if (!u) u = d.url || "";
+        } catch (e) {}
+        if (!u) {
+          addMessage("ai", "Agnes menjawab tapi tautan gambarnya tidak terbaca: " + raw.slice(0, 200), "err");
+          return;
+        }
+        history.push({ role: "assistant", content: "🖼️ " + prompt, image: u, imageSource: "Agnes AI agnes-image-2.5-flash (gratis)" });
+        saveHistory();
+        addImageMessage(prompt, u, "Agnes AI agnes-image-2.5-flash (gratis)");
+      });
+  }
   function renderHistory() {
     messagesEl.innerHTML = "";
     if (history.length === 0) {
@@ -414,7 +518,7 @@
       return;
     }
     history.forEach(function (m) {
-      if (m.image) { addImageMessage(m.content.replace(/^🖼️ /, ""), m.image); }
+      if (m.image) { addImageMessage(m.content.replace(/^🖼️ /, ""), m.image, m.imageSource); }
       else if (m.video) { addVideoMessage(m.content.replace(/^🎬 /, ""), m.video); }
       else { addMessage(m.role === "user" ? "user" : "ai", m.content); }
     });
@@ -627,28 +731,28 @@
         + encodeURIComponent(prompt)
         + "?width=768&height=768&nologo=true&seed=" + now;
       var typing = addMessage("ai", "Menggambar...", "typing");
-      var img = new Image();
-      img.onload = function () {
+      fetchPollinationsImage(url, function (ok, result) {
         typing.remove();
-        history.push({ role: "assistant", content: "🖼️ " + prompt, image: url });
-        saveHistory();
-        addImageMessage(prompt, url);
-      };
-      img.onerror = function () {
-        typing.remove();
-        addMessage("ai", "Gagal membuat gambar — coba lagi sebentar lagi.", "err");
-      };
-      img.src = url;
+        if (ok) {
+          history.push({ role: "assistant", content: "🖼️ " + prompt, image: url });
+          saveHistory();
+          addImageMessage(prompt, result);
+        } else {
+          tryAgnesImage(prompt, result);
+        }
+      });
       return;
     }
     if (!currentKey()) {
       setStatus("Belum ada key — buka 'Koneksi AI' di atas, pilih otak, tempel key, lalu Simpan Key.", false);
       settingsBox.open = true;
+      openDrawer();
       return;
     }
     if (!currentModel()) {
       setStatus("Model masih kosong — isi dulu kolom Model.", false);
       settingsBox.open = true;
+      openDrawer();
       return;
     }
     busy = true;
@@ -687,9 +791,16 @@
   });
   modelEl.addEventListener("change", function () { settings.model = modelEl.value.trim(); saveSettings(); refreshForm(); });
   baseUrlEl.addEventListener("change", function () { settings.baseUrl = baseUrlEl.value.trim(); saveSettings(); refreshForm(); });
+  var drawerEl = document.getElementById("drawer");
+  var backdropEl = document.getElementById("drawerBackdrop");
+  function openDrawer() { drawerEl.classList.add("open"); backdropEl.classList.add("open"); }
+  function closeDrawer() { drawerEl.classList.remove("open"); backdropEl.classList.remove("open"); }
+  document.getElementById("menuBtn").addEventListener("click", openDrawer);
+  document.getElementById("drawerClose").addEventListener("click", closeDrawer);
+  backdropEl.addEventListener("click", closeDrawer);
   brainChip.addEventListener("click", function () {
-    settingsBox.open = !settingsBox.open;
-    if (settingsBox.open) settingsBox.scrollIntoView();
+    settingsBox.open = true;
+    openDrawer();
   });
 
   document.getElementById("saveKey").addEventListener("click", function () {
@@ -764,6 +875,7 @@
   fillProviderSelect();
   refreshForm();
   refreshVideoForm();
+  if (!currentKey()) openDrawer();
   renderHistory();
 })();
 </script>

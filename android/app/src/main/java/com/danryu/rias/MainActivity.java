@@ -5,6 +5,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -108,6 +109,71 @@ public class MainActivity extends Activity {
         public void get(final String id, final String url,
                         final String headersJson) {
             request(id, url, headersJson, null, false);
+        }
+
+        /**
+         * GET gambar lewat native (dipakai /gambar). Pollinations membalas
+         * prompt yang ditolak sebagai kartu gambar "Image refused"
+         * (HTTP 200) kalau diminta sebagai <img> biasa — aplikasi tidak
+         * bisa membedakannya dari gambar sukses. Dengan header
+         * Accept: application/json, server membalas penolakan sebagai
+         * JSON error (sesuai APIDOCS Classic: "a JSON error for
+         * scripts"). Gambar sukses dikembalikan sebagai data URI
+         * base64; error dikembalikan sebagai teks JSON.
+         */
+        @JavascriptInterface
+        public void getImage(final String id, final String url) {
+            new Thread(() -> {
+                int status = 0;
+                String resp = "";
+                try {
+                    if (!url.startsWith("https://")) {
+                        throw new IllegalArgumentException(
+                                "hanya URL https yang diizinkan");
+                    }
+                    HttpURLConnection conn =
+                            (HttpURLConnection) new URL(url).openConnection();
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(30000);
+                    conn.setReadTimeout(60000);
+                    conn.setRequestProperty("User-Agent", BROWSER_UA);
+                    conn.setRequestProperty("Accept", "application/json");
+                    status = conn.getResponseCode();
+                    String contentType = conn.getContentType();
+                    InputStream is = (status >= 200 && status < 300)
+                            ? conn.getInputStream() : conn.getErrorStream();
+                    if (is != null) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = is.read(buf)) != -1) {
+                            baos.write(buf, 0, n);
+                        }
+                        byte[] bytes = baos.toByteArray();
+                        if (contentType != null
+                                && contentType.startsWith("image/")) {
+                            String mime = contentType.split(";")[0].trim();
+                            resp = "data:" + mime + ";base64,"
+                                    + Base64.encodeToString(
+                                            bytes, Base64.NO_WRAP);
+                        } else {
+                            resp = new String(bytes, StandardCharsets.UTF_8);
+                        }
+                    }
+                    conn.disconnect();
+                } catch (Exception e) {
+                    resp = e.getMessage() != null
+                            ? e.getMessage() : e.toString();
+                }
+                final int fStatus = status;
+                final String fResp = resp;
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    String js = "window.__riasBridgeResult("
+                            + JSONObject.quote(id) + ", " + fStatus + ", "
+                            + JSONObject.quote(fResp) + ");";
+                    webView.evaluateJavascript(js, null);
+                });
+            }).start();
         }
 
         private void request(final String id, final String url,
