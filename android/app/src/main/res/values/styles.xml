@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.NoActionBar" />
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <!-- JANGAN full layar: Android 15 (API 35) memaksa edge-to-edge,
+             WebView menggambar sampai ke bawah tombol navigasi & ke atas
+             sampai jam, sehingga konten mentok ke keduanya. Opt-out ini
+             membuat aplikasi berhenti di antara status bar dan nav bar,
+             seperti aplikasi biasa. Di API < 35 atribut ini diabaikan
+             (edge-to-edge memang belum dipaksa di sana). -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
 </resources>
