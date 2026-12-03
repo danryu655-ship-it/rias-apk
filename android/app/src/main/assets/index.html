@@ -20,7 +20,17 @@
     /* safe-area: konten tidak ketutup status bar & tombol navigasi HP */
     padding: calc(16px + env(safe-area-inset-top, 0px)) 24px calc(28px + env(safe-area-inset-bottom, 0px));
     text-align: center;
-    overflow: hidden;
+    /* JANGAN overflow:hidden — kalau Display Size / ukuran font HP
+       diperbesar, konten jadi lebih tinggi dari layar dan HARUS bisa
+       di-scroll, kalau tidak bagian atas/bawah terpotong (UI clipping). */
+    overflow-y: auto;
+  }
+  /* margin:auto di wrapper: konten tetap di tengah kalau muat, tapi
+     tidak terpotong di atas saat konten lebih tinggi dari layar
+     (masalah klasik justify-content:center + overflow). */
+  .wrap {
+    margin: auto; width: 100%;
+    display: flex; flex-direction: column; align-items: center;
   }
   .petals { font-size: clamp(20px, 5vw, 28px); letter-spacing: 8px; margin-bottom: 8px; }
   .avatar {
@@ -54,6 +64,7 @@
 </style>
 </head>
 <body>
+  <main class="wrap">
   <div class="petals">🌸 🌸 🌸</div>
   <div class="avatar"><span>R</span></div>
   <div class="bubble">Halo, aku Rias...</div>
@@ -61,5 +72,6 @@
   <p class="note">Rias asli berjalan di web Muse &mdash; tombol di atas membuka
   chat di dalam aplikasi ini. Kalau diminta login, login dulu dengan akunmu.
   Aplikasi ini tidak menyimpan password apa pun.</p>
+  </main>
 </body>
 </html>
